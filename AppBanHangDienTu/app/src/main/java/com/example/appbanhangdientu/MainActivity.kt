@@ -39,6 +39,10 @@ class MainActivity : BaseActivity() {
     }
 
     private fun initListeners() {
+        binding.btnAiAdvisorCard.setOnClickListener {
+            startActivity(Intent(this, AiAdvisorActivity::class.java))
+        }
+
         binding.cartBtn.setOnClickListener {
             startActivity(Intent(this, CartActivity::class.java))
         }
