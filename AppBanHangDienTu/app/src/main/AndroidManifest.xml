@@ -117,7 +117,10 @@
         <activity
             android:name=".buildquest.CompatibilityActivity"
             android:exported="false" />
+        <activity
+            android:name=".SeedDataActivity"
+            android:exported="false" />
 
     </application>
-
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

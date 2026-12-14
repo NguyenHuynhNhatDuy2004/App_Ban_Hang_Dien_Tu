@@ -1,80 +1,149 @@
+
 package com.example.appbanhangdientu
 
 import android.os.Bundle
-import com.example.appbanhangdientu.data.MockData
+import android.widget.Toast
+import com.example.appbanhangdientu.data.AdminProductRepository
+import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.databinding.ActivityAdminAddEditProductBinding
-import com.example.appbanhangdientu.model.Product
+import com.google.firebase.firestore.FirebaseFirestore
 
-class AdminAddEditProductActivity : BaseActivity() {
+class AdminAddEditProductActivity : AdminBaseActivity() {
+
     private lateinit var binding: ActivityAdminAddEditProductBinding
-    private var editingProduct: Product? = null
+
+    private var productId: Int? = null
+    private var categories = emptyList<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityAdminAddEditProductBinding.inflate(layoutInflater)
+
+        binding = ActivityAdminAddEditProductBinding
+            .inflate(layoutInflater)
+
         setContentView(binding.root)
 
-        val productId = intent.getIntExtra("PRODUCT_ID", -1)
-        if (productId != -1) {
-            editingProduct = MockData.products.firstOrNull { it.id == productId }
-        }
-
-        setupUI()
+        productId = intent.getIntExtra("PRODUCT_ID", -1)
+            .takeIf { it != -1 }
 
         binding.backBtn.setOnClickListener { finish() }
+
+        binding.saveBtn.isEnabled = false
 
         binding.saveBtn.setOnClickListener {
             saveProduct()
         }
+
+        loadCategories()
     }
 
-    private fun setupUI() {
-        if (editingProduct != null) {
-            binding.formTitle.text = "Chỉnh Sửa Sản Phẩm"
-            binding.titleEdt.setText(editingProduct!!.title)
-            binding.categoryEdt.setText(editingProduct!!.category)
-            binding.priceEdt.setText(editingProduct!!.price.toString())
-            binding.descEdt.setText(editingProduct!!.description)
-        } else {
-            binding.formTitle.text = "Thêm Sản Phẩm Mới"
+    private fun loadCategories() {
+
+        FirebaseFirestore.getInstance()
+            .collection("categories")
+            .get()
+            .addOnSuccessListener { snapshot ->
+
+                categories = snapshot.documents
+                    .mapNotNull { it.getString("title") }
+                    .filter { it != "Tất cả" }
+
+                loadProduct()
+
+            }.addOnFailureListener {
+                showMessage("Không thể tải danh mục")
+            }
+    }
+
+    private fun loadProduct() {
+
+        val id = productId
+
+        if (id == null) {
+
+            binding.formTitle.text = "Thêm sản phẩm mới"
+            binding.saveBtn.isEnabled = true
+            return
         }
+
+        binding.formTitle.text = "Chỉnh sửa sản phẩm"
+
+        ProductRepository.getProductById(
+            context = this,
+            productId = id,
+
+            onSuccess = { product ->
+
+                if (product == null) {
+                    showMessage("Sản phẩm không tồn tại")
+                    finish()
+                } else {
+
+                    binding.titleEdt.setText(product.title)
+                    binding.categoryEdt.setText(product.category)
+                    binding.priceEdt.setText(product.price.toString())
+                    binding.descEdt.setText(product.description)
+
+                    binding.saveBtn.isEnabled = true
+                }
+            },
+
+            onError = {
+                showMessage("Lỗi: ${it.message}")
+            }
+        )
     }
 
     private fun saveProduct() {
+
         val title = binding.titleEdt.text.toString().trim()
         val category = binding.categoryEdt.text.toString().trim()
-        val priceStr = binding.priceEdt.text.toString().trim()
-        val desc = binding.descEdt.text.toString().trim()
+        val description = binding.descEdt.text.toString().trim()
+        val price = binding.priceEdt.text.toString().toDoubleOrNull()
 
-        if (title.isEmpty() || priceStr.isEmpty()) return
-
-        val price = priceStr.toDoubleOrNull() ?: 0.0
-        val productsList = MockData.products as MutableList<Product>
-
-        if (editingProduct != null) {
-            val index = productsList.indexOf(editingProduct)
-            if (index != -1) {
-                productsList[index] = editingProduct!!.copy(
-                    title = title,
-                    category = if (category.isEmpty()) "Điện thoại" else category,
-                    price = price,
-                    description = desc
-                )
-            }
-        } else {
-            val newId = (productsList.maxOfOrNull { it.id } ?: 0) + 1
-            productsList.add(
-                Product(
-                    id = newId,
-                    title = title,
-                    description = desc,
-                    price = price,
-                    imageResId = R.drawable.intro_logo,
-                    category = if (category.isEmpty()) "Điện thoại" else category
-                )
-            )
+        if (title.isBlank()) {
+            binding.titleEdt.error = "Nhập tên sản phẩm"
+            return
         }
 
-        finish()
+        if (category !in categories) {
+            binding.categoryEdt.error =
+                "Danh mục hợp lệ: ${categories.joinToString()}"
+            return
+        }
+
+        if (price == null || !price.isFinite() || price <= 0) {
+            binding.priceEdt.error = "Giá không hợp lệ"
+            return
+        }
+
+        if (description.isBlank()) {
+            binding.descEdt.error = "Nhập mô tả sản phẩm"
+            return
+        }
+
+        binding.saveBtn.isEnabled = false
+
+        AdminProductRepository.saveProduct(
+            productId = productId,
+            title = title,
+            category = category,
+            price = price,
+            description = description,
+
+            onSuccess = {
+                showMessage("Lưu sản phẩm thành công")
+                finish()
+            },
+
+            onError = {
+                binding.saveBtn.isEnabled = true
+                showMessage("Lỗi: ${it.message}")
+            }
+        )
+    }
+
+    private fun showMessage(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }

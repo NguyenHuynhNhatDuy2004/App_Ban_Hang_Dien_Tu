@@ -2,6 +2,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -59,4 +60,12 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    // Firebase
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
+
+// Đăng nhập và đăng ký
+    implementation("com.google.firebase:firebase-auth")
+
+// Cơ sở dữ liệu Firestore
+    implementation("com.google.firebase:firebase-firestore")
 }

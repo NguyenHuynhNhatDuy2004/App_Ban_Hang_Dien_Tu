@@ -1,0 +1,152 @@
+package com.example.appbanhangdientu.data
+
+import android.content.Context
+import com.example.appbanhangdientu.R
+import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.Category
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.ListenerRegistration
+
+object ProductRepository {
+
+    private fun mapProduct(
+        context: Context,
+        document: DocumentSnapshot
+    ): Product {
+
+        val imageName =
+            document.getString("imageName") ?: "intro_logo"
+
+        val imageId = context.resources.getIdentifier(
+            imageName,
+            "drawable",
+            context.packageName
+        )
+
+        val specifications =
+            (document.get("specifications") as? Map<*, *>)
+                ?.entries
+                ?.associate {
+                    it.key.toString() to it.value.toString()
+                } ?: emptyMap()
+
+        return Product(
+            id = document.getLong("id")?.toInt()
+                ?: document.id.toIntOrNull() ?: 0,
+
+            title = document.getString("title") ?: "",
+
+            description =
+                document.getString("description") ?: "",
+
+            price = document.getDouble("price") ?: 0.0,
+
+            oldPrice = document.getDouble("oldPrice"),
+
+            rating =
+                document.getDouble("rating")?.toFloat() ?: 0f,
+
+            reviewCount =
+                document.getLong("reviewCount")?.toInt() ?: 0,
+
+            imageResId = if (imageId != 0) {
+                imageId
+            } else {
+                R.drawable.intro_logo
+            },
+
+            category = document.getString("category") ?: "",
+
+            specifications = specifications
+        )
+    }
+
+    fun listenProducts(
+        context: Context,
+        onSuccess: (List<Product>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+
+        return FirebaseManager.products
+            .addSnapshotListener { snapshot, error ->
+
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+
+                val products = snapshot?.documents
+                    ?.filter {
+                        it.getBoolean("active") != false
+                    }
+                    ?.map {
+                        mapProduct(context, it)
+                    }
+                    ?.sortedBy { it.id }
+                    ?: emptyList()
+
+                onSuccess(products)
+            }
+    }
+
+    fun listenCategories(
+        onSuccess: (List<Category>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+
+        return FirebaseManager.categories
+            .addSnapshotListener { snapshot, error ->
+
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+
+                val categories = snapshot?.documents
+                    ?.map { document ->
+
+                        Category(
+                            id = document.getLong("id")
+                                ?.toInt() ?: 0,
+
+                            title =
+                                document.getString("title") ?: ""
+                        )
+                    }
+                    ?.sortedBy { it.id }
+                    ?: emptyList()
+
+                val result = mutableListOf(
+                    Category(1, "Tất cả")
+                )
+
+                result.addAll(categories)
+
+                onSuccess(result)
+            }
+    }
+
+    fun getProductById(
+        context: Context,
+        productId: Int,
+        onSuccess: (Product?) -> Unit,
+        onError: (Exception) -> Unit
+    ) {
+        FirebaseManager.products
+            .document(productId.toString())
+            .get()
+            .addOnSuccessListener { document ->
+
+                if (document.exists() &&
+                    document.getBoolean("active") != false
+                ) {
+                    onSuccess(mapProduct(context, document))
+                } else {
+                    onSuccess(null)
+                }
+
+            }.addOnFailureListener {
+                onError(it)
+            }
+    }
+}
