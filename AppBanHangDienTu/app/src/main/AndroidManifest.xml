@@ -120,6 +120,9 @@
         <activity
             android:name=".SeedDataActivity"
             android:exported="false" />
+        <activity
+            android:name=".SeedPcActivity"
+            android:exported="false" />
 
     </application>
     <uses-permission android:name="android.permission.INTERNET" />

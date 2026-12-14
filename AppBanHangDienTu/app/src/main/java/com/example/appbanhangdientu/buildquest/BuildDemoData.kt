@@ -1,82 +1,91 @@
+
 package com.example.appbanhangdientu.buildquest
 
+import com.example.appbanhangdientu.model.PcBuild
+import com.example.appbanhangdientu.model.Product
 import java.text.NumberFormat
 import java.util.Locale
 
 object BuildDemoData {
 
-    val names = listOf(
-        "PC Học tập & Văn phòng",
-        "PC Gaming Cân bằng",
-        "PC Gaming & Đồ họa"
-    )
+    var products: List<Product> = emptyList()
 
-    val cpus = listOf(
-        "Intel Core i3-12100F",
-        "Intel Core i5-12400F",
-        "AMD Ryzen 7 7700"
-    )
+    var builds: List<PcBuild> = emptyList()
 
-    val mainboards = listOf(
-        "ASUS H610M",
-        "ASUS B660M",
-        "ASUS B650M"
-    )
+    var selectedBuild: PcBuild? = null
+        private set
 
-    val rams = listOf(
-        "16GB DDR4",
-        "16GB DDR4",
-        "32GB DDR5"
-    )
+    var budget: Long = 20000000L
 
-    val ssds = listOf(
-        "SSD 512GB",
-        "SSD NVMe 1TB",
-        "SSD NVMe 1TB"
-    )
+    var purpose: String = "GENERAL"
 
-    val psus = listOf(
-        "PSU 500W",
-        "PSU 650W",
-        "PSU 750W"
-    )
+    var priority: String = "BALANCED"
 
-    val gpuNames = listOf(
-        "GTX 1650 4GB",
-        "RTX 4060 8GB",
-        "RTX 4070 12GB"
-    )
+    var devices: List<String> = emptyList()
 
-    val gpuPrices = listOf(
-        3_500_000L,
-        8_500_000L,
-        15_000_000L
-    )
+    fun selectBuild(index: Int): Boolean {
 
-    val basePrices = listOf(
-        12_500_000L,
-        20_500_000L,
-        35_900_000L
-    )
+        val build = builds.getOrNull(index)
+            ?: return false
 
-    var buildType = 1
-    var gpuIndex = 1
-
-    fun selectBuild(type: Int) {
-        buildType = type.coerceIn(0, 2)
-        gpuIndex = buildType
-    }
-
-    fun totalPrice(): Long {
-        return basePrices[buildType] -
-                gpuPrices[buildType] +
-                gpuPrices[gpuIndex]
-    }
-
-    fun formatPrice(value: Long): String {
-        val formatter = NumberFormat.getNumberInstance(
-            Locale("vi", "VN")
+        selectedBuild = build.copy(
+            components = build.components.toList()
         )
+
+        return true
+    }
+
+    fun replaceGpu(product: Product?): Boolean {
+
+        val build = selectedBuild ?: return false
+
+        if (product != null &&
+            product.category != "GPU"
+        ) {
+            return false
+        }
+
+        val components = build.components
+            .filter { it.category != "GPU" }
+            .toMutableList()
+
+        if (product != null) {
+            components.add(product)
+        }
+
+        val updated = build.copy(
+            components = components
+        )
+
+        if (updated.totalPrice > budget) {
+
+            return false
+        }
+
+        if (!CompatibilityChecker.isCompatible(updated)) {
+
+            return false
+        }
+
+        selectedBuild = updated
+
+        return true
+    }
+
+    fun totalPrice(): Double {
+
+        return selectedBuild?.totalPrice ?: 0.0
+    }
+
+    fun formatPrice(value: Double): String {
+
+        val formatter =
+            NumberFormat.getNumberInstance(
+                Locale("vi", "VN")
+            )
+
+        formatter.maximumFractionDigits = 0
+
         return "${formatter.format(value)} VNĐ"
     }
 }

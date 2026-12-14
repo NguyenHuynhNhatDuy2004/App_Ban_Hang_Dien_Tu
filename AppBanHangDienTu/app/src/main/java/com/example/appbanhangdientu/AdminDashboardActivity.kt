@@ -10,28 +10,56 @@ import com.google.firebase.auth.FirebaseAuth
 
 class AdminDashboardActivity : AdminBaseActivity() {
 
-    private lateinit var binding: ActivityAdminDashboardBinding
+    private lateinit var binding:
+            ActivityAdminDashboardBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
-        binding = ActivityAdminDashboardBinding.inflate(layoutInflater)
+        binding = ActivityAdminDashboardBinding
+            .inflate(layoutInflater)
+
         setContentView(binding.root)
 
         binding.productMgmtBtn.setOnClickListener {
-            startActivity(Intent(this, AdminProductListActivity::class.java))
+
+            startActivity(
+                Intent(
+                    this,
+                    AdminProductListActivity::class.java
+                )
+            )
         }
 
         binding.orderMgmtBtn.setOnClickListener {
-            startActivity(Intent(this, AdminOrderListActivity::class.java))
+
+            startActivity(
+                Intent(
+                    this,
+                    AdminOrderListActivity::class.java
+                )
+            )
         }
 
         binding.revenueBtn.setOnClickListener {
-            startActivity(Intent(this, AdminRevenueActivity::class.java))
+
+            startActivity(
+                Intent(
+                    this,
+                    AdminRevenueActivity::class.java
+                )
+            )
         }
 
         binding.userMgmtBtn.setOnClickListener {
-            startActivity(Intent(this, AdminUserListActivity::class.java))
+
+            startActivity(
+                Intent(
+                    this,
+                    AdminUserListActivity::class.java
+                )
+            )
         }
 
         binding.root.setOnLongClickListener {
@@ -40,6 +68,7 @@ class AdminDashboardActivity : AdminBaseActivity() {
                 .setTitle("Đăng xuất quản trị")
                 .setMessage("Bạn có muốn đăng xuất?")
                 .setPositiveButton("Đăng xuất") { _, _ ->
+
                     logout()
                 }
                 .setNegativeButton("Hủy", null)
@@ -50,14 +79,20 @@ class AdminDashboardActivity : AdminBaseActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+
         menu.add(0, 100, 0, "Đăng xuất")
+
         return true
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    override fun onOptionsItemSelected(
+        item: MenuItem
+    ): Boolean {
 
         if (item.itemId == 100) {
+
             logout()
+
             return true
         }
 
@@ -68,13 +103,17 @@ class AdminDashboardActivity : AdminBaseActivity() {
 
         FirebaseAuth.getInstance().signOut()
 
-        val intent = Intent(this, LoginActivity::class.java)
+        val intent = Intent(
+            this,
+            LoginActivity::class.java
+        )
 
         intent.flags =
             Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TASK
 
         startActivity(intent)
+
         finish()
     }
 }
