@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -8,7 +9,8 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_above="@+id/bottomBar">
+        android:layout_above="@+id/bottomBar"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -16,146 +18,184 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- Top Header -->
-            <RelativeLayout
+            <!-- HEADER -->
+
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:orientation="vertical">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Xin chào 👋"
+                        android:text="Chào mừng bạn đến với"
                         android:textColor="#757575"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tech Store Điện Tử"
+                        android:text="TechStore"
                         android:textColor="@color/purple"
-                        android:textSize="22sp"
+                        android:textSize="26sp"
                         android:textStyle="bold" />
+
                 </LinearLayout>
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:orientation="horizontal">
+                <FrameLayout
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp">
 
                     <ImageView
                         android:id="@+id/bellBtn"
                         android:layout_width="42dp"
                         android:layout_height="42dp"
-                        android:layout_marginEnd="8dp"
+                        android:layout_gravity="bottom|start"
                         android:background="@drawable/bg_search_input"
                         android:padding="10dp"
-                        android:src="@drawable/bell_icon" />
+                        android:src="@drawable/bell_icon"
+                        android:contentDescription="Thông báo" />
 
-                    <ImageView
-                        android:id="@+id/cartBtn"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:background="@drawable/bg_search_input"
-                        android:padding="10dp"
-                        android:src="@drawable/btn_3" />
-                </LinearLayout>
-            </RelativeLayout>
+                    <TextView
+                        android:id="@+id/notificationBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="20dp"
+                        android:layout_gravity="top|end"
+                        android:minWidth="20dp"
+                        android:background="@drawable/bg_notification_badge"
+                        android:gravity="center"
+                        android:paddingHorizontal="4dp"
+                        android:text="0"
+                        android:textColor="#FFFFFF"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
-            <!-- Search Bar -->
+                </FrameLayout>
+
+                <ImageView
+                    android:id="@+id/cartBtn"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_search_input"
+                    android:padding="12dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="Giỏ hàng"
+                    android:src="@drawable/btn_3" />
+
+            </LinearLayout>
+
+            <!-- SEARCH -->
+
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="52dp"
                 android:layout_marginTop="16dp"
                 android:background="@drawable/bg_search_input"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="16dp">
+                android:paddingHorizontal="14dp">
 
                 <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/search_icon" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/search_icon"
+                    android:contentDescription="Tìm kiếm" />
 
                 <EditText
                     android:id="@+id/searchEdt"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
+                    android:layout_weight="1"
                     android:layout_marginStart="10dp"
                     android:background="@null"
-                    android:hint="Tìm kiếm điện thoại, laptop..."
+                    android:hint="Tìm điện thoại, laptop, linh kiện..."
+                    android:inputType="text"
+                    android:singleLine="true"
+                    android:imeOptions="actionSearch"
                     android:textColor="#212121"
                     android:textColorHint="#9E9E9E"
                     android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/clearSearchBtn"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:gravity="center"
+                    android:text="✕"
+                    android:textColor="#757575"
+                    android:textSize="20sp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="Xóa tìm kiếm"
+                    android:visibility="gone" />
+
             </LinearLayout>
 
-            <!-- BUILD QUEST -->
-            <Button
-                android:id="@+id/btnBuildQuest"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="16dp"
-                android:text="🖥 Tự xây dựng cấu hình PC"
-                android:textAllCaps="false"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#625DE8"/>
+            <!-- BUILD QUEST BANNER -->
 
-            <!-- Banner Card -->
-            <RelativeLayout
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="130dp"
-                android:layout_marginTop="16dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
                 android:background="@drawable/bg_banner_gradient"
-                android:padding="16dp">
+                android:orientation="vertical"
+                android:padding="20dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:orientation="vertical">
+                    android:text="BUILD QUEST"
+                    android:textColor="#E0E7FF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="#FFEB3B"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="2dp"
-                        android:text="SIÊU SALE CÔNG NGHỆ 🚀"
-                        android:textColor="#000000"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Xây dựng PC của riêng bạn"
+                    android:textColor="#FFFFFF"
+                    android:textSize="23sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Giảm giá tới 30%\nSản phẩm chính hãng"
-                        android:textColor="#FFFFFF"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Đề xuất cấu hình theo nhu cầu, ngân sách và kiểm tra tương thích linh kiện."
+                    android:textColor="#F1F0FF"
+                    android:textSize="14sp" />
 
-                <ImageView
-                    android:layout_width="90dp"
-                    android:layout_height="90dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/intro_logo" />
-            </RelativeLayout>
+                <Button
+                    android:id="@+id/btnBuildQuest"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="Bắt đầu ngay"
+                    android:textAllCaps="false"
+                    android:textColor="#625DE8"
+                    android:textStyle="bold" />
 
-            <!-- Category Title -->
+            </LinearLayout>
+
+            <!-- CATEGORY -->
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="Danh Mục Sản Phẩm 📱"
+                android:layout_marginTop="22dp"
+                android:text="Danh mục sản phẩm"
                 android:textColor="#212121"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -164,28 +204,104 @@
                 android:id="@+id/categoryView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp" />
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false" />
 
-            <!-- Popular Title -->
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- PRODUCT HEADER -->
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="Sản Phẩm Nổi Bật ⚡"
-                android:textColor="#212121"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="22dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/productTitleTxt"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Tất cả sản phẩm"
+                    android:textColor="#212121"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/productCountTxt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 sản phẩm"
+                    android:textColor="#757575"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+            <!-- LOADING -->
+
+            <ProgressBar
+                android:id="@+id/progressBar"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="24dp"
+                android:visibility="gone" />
+
+            <!-- EMPTY STATE -->
+
+            <LinearLayout
+                android:id="@+id/emptyLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="24dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:src="@drawable/search_icon"
+                    android:alpha="0.5"
+                    android:contentDescription="Trạng thái danh sách" />
+
+                <TextView
+                    android:id="@+id/emptyTxt"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:text="Không tìm thấy sản phẩm phù hợp"
+                    android:textColor="#757575"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/resetFilterBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="#625DE8"
+                    android:text="Xem tất cả sản phẩm"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF" />
+
+            </LinearLayout>
+
+            <!-- PRODUCT LIST -->
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/productView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp" />
+                android:layout_marginTop="12dp"
+                android:nestedScrollingEnabled="false" />
 
         </LinearLayout>
+
     </ScrollView>
 
-    <!-- Bottom Navigation Bar -->
+    <!-- BOTTOM NAVIGATION -->
+
     <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="match_parent"
@@ -197,7 +313,6 @@
         android:orientation="horizontal"
         android:weightSum="4">
 
-        <!-- Trang Chủ -->
         <LinearLayout
             android:id="@+id/homeNav"
             android:layout_width="0dp"
@@ -212,20 +327,21 @@
                 android:id="@+id/homeIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/btn_1" />
+                android:src="@drawable/btn_1"
+                android:contentDescription="Trang chủ" />
 
             <TextView
                 android:id="@+id/homeTxt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:text="Trang chủ"
                 android:textColor="@color/purple"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
         </LinearLayout>
 
-        <!-- Giỏ Hàng -->
         <LinearLayout
             android:id="@+id/cartNav"
             android:layout_width="0dp"
@@ -240,19 +356,20 @@
                 android:id="@+id/cartIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/btn_3" />
+                android:src="@drawable/btn_3"
+                android:contentDescription="Giỏ hàng" />
 
             <TextView
                 android:id="@+id/cartTxt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:text="Giỏ hàng"
                 android:textColor="#757575"
                 android:textSize="11sp" />
+
         </LinearLayout>
 
-        <!-- Thông Báo -->
         <LinearLayout
             android:id="@+id/bellNav"
             android:layout_width="0dp"
@@ -267,19 +384,20 @@
                 android:id="@+id/bellIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/bell_icon" />
+                android:src="@drawable/bell_icon"
+                android:contentDescription="Thông báo" />
 
             <TextView
                 android:id="@+id/bellTxt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:text="Thông báo"
                 android:textColor="#757575"
                 android:textSize="11sp" />
+
         </LinearLayout>
 
-        <!-- Profile -->
         <LinearLayout
             android:id="@+id/profileNav"
             android:layout_width="0dp"
@@ -294,16 +412,18 @@
                 android:id="@+id/profileIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/btn_5" />
+                android:src="@drawable/btn_5"
+                android:contentDescription="Cá nhân" />
 
             <TextView
                 android:id="@+id/profileTxt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Profile"
+                android:layout_marginTop="4dp"
+                android:text="Cá nhân"
                 android:textColor="#757575"
                 android:textSize="11sp" />
+
         </LinearLayout>
 
     </LinearLayout>

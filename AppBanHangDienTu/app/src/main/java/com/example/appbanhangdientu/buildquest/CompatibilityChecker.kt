@@ -1,5 +1,7 @@
 package com.example.appbanhangdientu.buildquest
+
 import com.example.appbanhangdientu.model.PcBuild
+import kotlin.math.ceil
 
 object CompatibilityChecker {
 
@@ -9,10 +11,33 @@ object CompatibilityChecker {
         val message: String
     )
 
+    private fun normalize(value: String?): String {
+        return value.orEmpty()
+            .trim()
+            .uppercase()
+            .replace(" ", "")
+            .replace("-", "")
+    }
+
+    private fun boardSize(value: String?): Int {
+        return when (normalize(value)) {
+            "MINIITX", "ITX" -> 1
+            "MICROATX", "MATX", "UATX" -> 2
+            "ATX" -> 3
+            "EATX" -> 4
+            else -> 0
+        }
+    }
+
+    private fun positiveNumber(value: String?): Double? {
+        return value?.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it > 0 }
+    }
+
     fun check(build: PcBuild): List<CheckResult> {
 
         val cpu = build.getComponent("CPU")
-        val mainboard = build.getComponent("Mainboard")
+        val board = build.getComponent("Mainboard")
         val ram = build.getComponent("RAM")
         val gpu = build.getComponent("GPU")
         val ssd = build.getComponent("SSD")
@@ -21,176 +46,254 @@ object CompatibilityChecker {
 
         val results = mutableListOf<CheckResult>()
 
-        val cpuSocket = cpu?.specifications?.get("socket")
-        val mainSocket =
-            mainboard?.specifications?.get("socket")
+        fun add(
+            title: String,
+            passed: Boolean,
+            success: String,
+            failure: String
+        ) {
+            results.add(
+                CheckResult(
+                    title = title,
+                    passed = passed,
+                    message = if (passed) success else failure
+                )
+            )
+        }
+
+        // ======================================
+        // 1. KIỂM TRA LINH KIỆN BẮT BUỘC
+        // ======================================
+
+        val requiredCategories = listOf(
+            "CPU",
+            "Mainboard",
+            "RAM",
+            "SSD",
+            "PSU",
+            "Case"
+        )
+
+        val missing = requiredCategories.filter {
+            build.getComponent(it) == null
+        }
+
+        val duplicate = build.components
+            .groupBy { normalize(it.category) }
+            .any { it.value.size > 1 }
+
+        val validPrice = build.components.all {
+            it.price.isFinite() && it.price > 0
+        }
+
+        add(
+            "Thành phần cấu hình",
+            missing.isEmpty() && !duplicate && validPrice,
+            "Đầy đủ linh kiện cơ bản",
+            when {
+                missing.isNotEmpty() ->
+                    "Thiếu: ${missing.joinToString()}"
+
+                duplicate ->
+                    "Có danh mục linh kiện bị trùng"
+
+                else ->
+                    "Giá linh kiện không hợp lệ"
+            }
+        )
+
+        // ======================================
+        // 2. CPU VÀ MAINBOARD
+        // ======================================
+
+        val cpuSocket = normalize(
+            cpu?.specifications?.get("socket")
+        )
+
+        val boardSocket = normalize(
+            board?.specifications?.get("socket")
+        )
 
         val socketOk =
-            !cpuSocket.isNullOrBlank() &&
-                    cpuSocket == mainSocket
+            cpuSocket.isNotBlank() &&
+                    cpuSocket == boardSocket
 
-        results.add(
-            CheckResult(
-                "CPU và Mainboard",
-                socketOk,
-                if (socketOk) {
-                    "Cùng socket $cpuSocket"
-                } else {
-                    "Socket không phù hợp hoặc thiếu thông số"
-                }
-            )
+        add(
+            "CPU và Mainboard",
+            socketOk,
+            "Cùng socket $cpuSocket",
+            "Socket không phù hợp hoặc thiếu thông số"
         )
 
-        val ramType = ram?.specifications?.get("ramType")
+        // ======================================
+        // 3. RAM VÀ MAINBOARD
+        // ======================================
 
-        val mainRam =
-            mainboard?.specifications?.get("ramType")
+        val ramType = normalize(
+            ram?.specifications?.get("ramType")
+        )
+
+        val boardRam = normalize(
+            board?.specifications?.get("ramType")
+        )
 
         val ramOk =
-            !ramType.isNullOrBlank() &&
-                    ramType == mainRam
+            ramType.isNotBlank() &&
+                    ramType == boardRam
 
-        results.add(
-            CheckResult(
-                "RAM và Mainboard",
-                ramOk,
-                if (ramOk) {
-                    "Tương thích chuẩn $ramType"
-                } else {
-                    "Chuẩn RAM không phù hợp"
-                }
-            )
+        add(
+            "RAM và Mainboard",
+            ramOk,
+            "Tương thích chuẩn $ramType",
+            "Chuẩn RAM không phù hợp"
         )
 
-        val cpuPower =
-            cpu?.specifications?.get("power")?.toIntOrNull()
+        // ======================================
+        // 4. CÔNG SUẤT NGUỒN
+        // ======================================
 
-        val gpuPower = if (gpu == null) {
-            0
+        val cpuPower = positiveNumber(
+            cpu?.specifications?.get("power")
+        )
+
+        val gpuPower: Double? = if (gpu == null) {
+            0.0
         } else {
-            gpu.specifications["power"]?.toIntOrNull()
+            positiveNumber(
+                gpu.specifications["power"]
+            )
         }
 
-        val psuPower =
-            psu?.specifications?.get("wattage")?.toIntOrNull()
-
-        val recommended = if (gpu == null) {
-            0
+        val recommendedPsu: Double? = if (gpu == null) {
+            0.0
         } else {
-            gpu.specifications["recommendedPsu"]
-                ?.toIntOrNull()
+            positiveNumber(
+                gpu.specifications["recommendedPsu"]
+            )
         }
 
-        val requiredPower =
-            if (cpuPower != null &&
-                gpuPower != null &&
-                recommended != null
-            ) {
+        val psuPower = positiveNumber(
+            psu?.specifications?.get("wattage")
+        )
 
-                maxOf(
-                    ((cpuPower + gpuPower + 75) * 1.3)
-                        .toInt(),
-                    recommended
-                )
-
-            } else {
-                null
-            }
+        val requiredPower: Double? = if (
+            cpuPower != null &&
+            gpuPower != null &&
+            recommendedPsu != null
+        ) {
+            maxOf(
+                ceil((cpuPower + gpuPower + 75) * 1.3),
+                recommendedPsu
+            )
+        } else {
+            null
+        }
 
         val powerOk =
             requiredPower != null &&
                     psuPower != null &&
                     psuPower >= requiredPower
 
-        results.add(
-            CheckResult(
-                "Công suất nguồn",
-                powerOk,
-                if (powerOk) {
-                    "Nguồn ${psuPower}W đáp ứng mức dự kiến ${requiredPower}W"
-                } else {
-                    "Nguồn không đủ hoặc thiếu thông số"
-                }
-            )
+        add(
+            "Công suất nguồn",
+            powerOk,
+            "Nguồn ${psuPower?.toInt()}W đáp ứng " +
+                    "mức dự kiến ${requiredPower?.toInt()}W",
+            "Nguồn không đủ hoặc thiếu thông số"
         )
 
-        val boardSize =
-            mainboard?.specifications?.get("formFactor")
+        // ======================================
+        // 5. KÍCH THƯỚC CASE
+        // ======================================
 
-        val caseSize =
+        val mainboardSize = boardSize(
+            board?.specifications?.get("formFactor")
+        )
+
+        val caseSize = boardSize(
             case?.specifications?.get("formFactor")
+        )
 
-        val psuSize =
+        val psuSize = normalize(
             psu?.specifications?.get("formFactor")
+        )
 
-        val casePsu =
-            case?.specifications?.get("supportedPsu")
+        val supportedPsu = case?.specifications
+            ?.get("supportedPsu")
+            .orEmpty()
+            .split(",", "/", ";", "|")
+            .map { normalize(it) }
 
         val caseOk =
-            !boardSize.isNullOrBlank() &&
-                    boardSize == caseSize &&
-                    !psuSize.isNullOrBlank() &&
-                    psuSize == casePsu
+            mainboardSize > 0 &&
+                    caseSize >= mainboardSize &&
+                    psuSize.isNotBlank() &&
+                    psuSize in supportedPsu
 
-        results.add(
-            CheckResult(
-                "Kích thước Case",
-                caseOk,
-                if (caseOk) {
-                    "Case hỗ trợ Mainboard và PSU"
-                } else {
-                    "Kích thước linh kiện chưa phù hợp"
-                }
-            )
+        add(
+            "Kích thước Case",
+            caseOk,
+            "Case đáp ứng kích thước cơ bản của Mainboard và PSU",
+            "Case không phù hợp hoặc thiếu thông số"
         )
 
-        val ssdInterface =
-            ssd?.specifications?.get("interface")
+        // ======================================
+        // 6. SSD VÀ MAINBOARD
+        // ======================================
 
-        val mainInterface =
-            mainboard?.specifications
-                ?.get("storageInterface")
+        val ssdInterface = normalize(
+            ssd?.specifications?.get("interface")
+        )
+
+        val boardInterfaces = board?.specifications
+            ?.get("storageInterface")
+            .orEmpty()
+            .split(",", "/", ";", "|")
+            .map { normalize(it) }
 
         val storageOk =
-            !ssdInterface.isNullOrBlank() &&
-                    ssdInterface == mainInterface
+            ssdInterface.isNotBlank() &&
+                    ssdInterface in boardInterfaces
 
-        results.add(
-            CheckResult(
-                "SSD và Mainboard",
-                storageOk,
-                if (storageOk) {
-                    "Hỗ trợ giao tiếp $ssdInterface"
-                } else {
-                    "Giao tiếp SSD chưa phù hợp"
-                }
-            )
+        add(
+            "SSD và Mainboard",
+            storageOk,
+            "Hỗ trợ giao tiếp $ssdInterface",
+            "Giao tiếp SSD chưa phù hợp"
         )
 
-        val graphicsOk =
-            gpu != null ||
-                    cpu?.specifications
-                        ?.get("integratedGraphics") == "true"
+        // ======================================
+        // 7. KHẢ NĂNG XUẤT HÌNH
+        // ======================================
 
-        results.add(
-            CheckResult(
-                "Khả năng xuất hình",
-                graphicsOk,
-                if (gpu != null) {
-                    "Sử dụng card đồ họa rời"
-                } else if (graphicsOk) {
-                    "Sử dụng đồ họa tích hợp trong CPU"
-                } else {
-                    "Cần bổ sung card đồ họa"
-                }
-            )
+        val integratedGraphics: Boolean =
+            cpu?.specifications
+                ?.get("integratedGraphics")
+                .orEmpty()
+                .equals("true", ignoreCase = true)
+
+        val graphicsOk: Boolean =
+            gpu != null || integratedGraphics
+
+        add(
+            "Khả năng xuất hình",
+            graphicsOk,
+            if (gpu != null) {
+                "Sử dụng card đồ họa rời"
+            } else {
+                "CPU có đồ họa tích hợp"
+            },
+            "CPU không có iGPU, cần bổ sung GPU"
         )
 
         return results
     }
 
-    fun isCompatible(build: PcBuild): Boolean {
+    // ======================================
+    // KIỂM TRA TƯƠNG THÍCH TOÀN BỘ
+    // ======================================
 
+    fun isCompatible(build: PcBuild): Boolean {
         return check(build).all { it.passed }
     }
 }

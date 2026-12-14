@@ -1,18 +1,18 @@
-
 package com.example.appbanhangdientu
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AlertDialog
+import com.example.appbanhangdientu.data.FirebaseManager
+import com.example.appbanhangdientu.data.NotificationReadStore
 import com.example.appbanhangdientu.data.NotificationRepository
 import com.example.appbanhangdientu.databinding.ActivityNotificationBinding
 import com.example.appbanhangdientu.databinding.ItemOrderNotificationBinding
 import com.example.appbanhangdientu.model.OrderNotification
 import com.google.firebase.firestore.ListenerRegistration
-import java.text.NumberFormat
-import java.util.Locale
 
 class NotificationActivity : BaseActivity() {
 
@@ -21,6 +21,15 @@ class NotificationActivity : BaseActivity() {
 
     private var notificationListener:
             ListenerRegistration? = null
+
+    private var allNotifications:
+            List<OrderNotification> = emptyList()
+
+    private var isNavigating = false
+
+    private var isLoading = false
+
+    private var hasError = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
@@ -31,6 +40,18 @@ class NotificationActivity : BaseActivity() {
 
         setContentView(binding.root)
 
+        if (!FirebaseManager.isLoggedIn()) {
+
+            startActivity(
+                Intent(this, LoginActivity::class.java)
+            )
+
+            finish()
+            return
+        }
+
+        setupListeners()
+
         setupBottomNavigation()
     }
 
@@ -38,7 +59,20 @@ class NotificationActivity : BaseActivity() {
 
         super.onStart()
 
-        loadNotifications()
+        if (!isFinishing) {
+            loadNotifications()
+        }
+    }
+
+    override fun onResume() {
+
+        super.onResume()
+
+        isNavigating = false
+
+        if (!isLoading && !hasError && !isFinishing) {
+            displayNotifications()
+        }
     }
 
     override fun onStop() {
@@ -58,11 +92,20 @@ class NotificationActivity : BaseActivity() {
 
         notificationListener?.remove()
 
-        binding.progressBar.visibility =
-            View.VISIBLE
+        isLoading = true
 
-        binding.emptyTxt.visibility =
-            View.GONE
+        hasError = false
+
+        binding.progressBar.visibility = View.VISIBLE
+
+        binding.emptyTxt.visibility = View.GONE
+
+        binding.retryBtn.visibility = View.GONE
+
+        binding.markAllReadBtn.isEnabled = false
+
+        binding.unreadCountTxt.text =
+            "Đang tải thông báo..."
 
         binding.notificationContainer.removeAllViews()
 
@@ -71,26 +114,56 @@ class NotificationActivity : BaseActivity() {
 
                 onSuccess = { notifications ->
 
-                    binding.progressBar.visibility =
-                        View.GONE
+                    if (isActivityValid()) {
 
-                    displayNotifications(notifications)
+                        isLoading = false
+
+                        hasError = false
+
+                        allNotifications = notifications
+
+                        binding.progressBar.visibility =
+                            View.GONE
+
+                        binding.retryBtn.visibility =
+                            View.GONE
+
+                        displayNotifications()
+                    }
                 },
 
                 onError = { error ->
 
-                    binding.progressBar.visibility =
-                        View.GONE
+                    if (isActivityValid()) {
 
-                    binding.notificationContainer
-                        .removeAllViews()
+                        isLoading = false
 
-                    binding.emptyTxt.visibility =
-                        View.VISIBLE
+                        hasError = true
 
-                    binding.emptyTxt.text =
-                        "Không thể tải thông báo.\n" +
-                                (error.message ?: "")
+                        allNotifications = emptyList()
+
+                        binding.progressBar.visibility =
+                            View.GONE
+
+                        binding.notificationContainer
+                            .removeAllViews()
+
+                        binding.emptyTxt.visibility =
+                            View.VISIBLE
+
+                        binding.emptyTxt.text =
+                            "Không thể tải thông báo.\n" +
+                                    (error.message ?: "")
+
+                        binding.unreadCountTxt.text =
+                            "Không thể tải dữ liệu"
+
+                        binding.retryBtn.visibility =
+                            View.VISIBLE
+
+                        binding.markAllReadBtn.isEnabled =
+                            false
+                    }
                 }
             )
     }
@@ -99,16 +172,17 @@ class NotificationActivity : BaseActivity() {
     // HIỂN THỊ THÔNG BÁO
     // ==========================================
 
-    private fun displayNotifications(
-        notifications: List<OrderNotification>
-    ) {
+    private fun displayNotifications() {
+
+        if (isLoading || hasError) return
 
         binding.notificationContainer.removeAllViews()
 
-        if (notifications.isEmpty()) {
+        updateUnreadCount()
 
-            binding.emptyTxt.visibility =
-                View.VISIBLE
+        if (allNotifications.isEmpty()) {
+
+            binding.emptyTxt.visibility = View.VISIBLE
 
             binding.emptyTxt.text =
                 "Bạn chưa có thông báo nào"
@@ -118,13 +192,19 @@ class NotificationActivity : BaseActivity() {
 
         binding.emptyTxt.visibility = View.GONE
 
-        notifications.forEach { notification ->
+        allNotifications.forEach { notification ->
 
             val itemBinding =
                 ItemOrderNotificationBinding.inflate(
                     layoutInflater,
                     binding.notificationContainer,
                     false
+                )
+
+            val isRead =
+                NotificationReadStore.isRead(
+                    this,
+                    notification
                 )
 
             itemBinding.notificationTitle.text =
@@ -139,37 +219,60 @@ class NotificationActivity : BaseActivity() {
             itemBinding.notificationTime.text =
                 "Ngày đặt: ${notification.orderDate}"
 
-            val statusColor = when (
-                notification.status
-            ) {
+            val statusColor =
+                getStatusColor(notification.status)
 
-                "Chờ xử lý" ->
-                    "#D97706"
-
-                "Đã xác nhận" ->
-                    "#2563EB"
-
-                "Đang giao hàng" ->
-                    "#7C3AED"
-
-                "Hoàn thành" ->
-                    "#16A34A"
-
-                "Đã hủy" ->
-                    "#DC2626"
-
-                else ->
-                    "#757575"
-            }
-
-            itemBinding.notificationStatus.setTextColor(
-                Color.parseColor(statusColor)
-            )
+            itemBinding.notificationStatus
+                .setTextColor(statusColor)
 
             itemBinding.notificationIcon
-                .setColorFilter(
-                    Color.parseColor(statusColor)
+                .setColorFilter(statusColor)
+
+            itemBinding.root.setBackgroundColor(
+
+                Color.parseColor(
+
+                    if (isRead) {
+                        "#FFFFFF"
+                    } else {
+                        "#EEECFF"
+                    }
                 )
+            )
+
+            itemBinding.unreadDot.visibility =
+                if (isRead) View.GONE
+                else View.VISIBLE
+
+            itemBinding.readStatusTxt.text =
+                if (isRead) {
+                    "Đã đọc"
+                } else {
+                    "Chưa đọc"
+                }
+
+            itemBinding.readStatusTxt.setTextColor(
+
+                Color.parseColor(
+
+                    if (isRead) {
+                        "#757575"
+                    } else {
+                        "#625DE8"
+                    }
+                )
+            )
+
+            itemBinding.notificationTitle.setTypeface(
+
+                itemBinding.notificationTitle.typeface,
+
+                if (isRead) {
+                    Typeface.NORMAL
+                } else {
+                    Typeface.BOLD
+                }
+            )
 
             itemBinding.root.setOnClickListener {
 
@@ -183,67 +286,142 @@ class NotificationActivity : BaseActivity() {
     }
 
     // ==========================================
-    // CHI TIẾT THÔNG BÁO
+    // ĐẾM THÔNG BÁO CHƯA ĐỌC
+    // ==========================================
+
+    private fun updateUnreadCount() {
+
+        val count =
+            NotificationReadStore.countUnread(
+                this,
+                allNotifications
+            )
+
+        binding.unreadCountTxt.text =
+            "$count thông báo chưa đọc"
+
+        binding.markAllReadBtn.isEnabled =
+            count > 0
+
+        binding.markAllReadBtn.alpha =
+            if (count > 0) 1f else 0.5f
+    }    // ==========================================
+    // ĐÁNH DẤU TẤT CẢ ĐÃ ĐỌC
+    // ==========================================
+
+    private fun markAllAsRead() {
+
+        if (isLoading || hasError) return
+
+        val unreadNotifications =
+            allNotifications.filter {
+
+                !NotificationReadStore.isRead(
+                    this,
+                    it
+                )
+            }
+
+        if (unreadNotifications.isEmpty()) return
+
+        AlertDialog.Builder(this)
+
+            .setTitle("Đọc tất cả thông báo")
+
+            .setMessage(
+                "Đánh dấu ${unreadNotifications.size} " +
+                        "thông báo là đã đọc?"
+            )
+
+            .setNegativeButton("Hủy", null)
+
+            .setPositiveButton("Xác nhận") { _, _ ->
+
+                NotificationReadStore.markAllAsRead(
+                    this,
+                    unreadNotifications
+                )
+
+                displayNotifications()
+            }
+
+            .show()
+    }
+
+    // ==========================================
+    // MỞ CHI TIẾT ĐƠN HÀNG
     // ==========================================
 
     private fun showNotificationDetail(
         notification: OrderNotification
     ) {
 
-        val formatter =
-            NumberFormat.getNumberInstance(
-                Locale("vi", "VN")
-            )
+        if (isNavigating ||
+            notification.orderId.isBlank()
+        ) return
 
-        formatter.maximumFractionDigits = 0
+        isNavigating = true
 
-        val total =
-            formatter.format(
-                notification.totalPrice
-            )
+        NotificationReadStore.markAsRead(
+            this,
+            notification
+        )
 
-        val message = buildString {
+        displayNotifications()
 
-            append(notification.message)
+        val intent = Intent(
+            this,
+            OrderDetailActivity::class.java
+        )
 
-            append("\n\nMã đơn hàng:\n")
+        intent.putExtra(
+            "ORDER_ID",
+            notification.orderId
+        )
 
-            append(notification.orderId)
+        startActivity(intent)
+    }
 
-            append("\n\nNgày đặt: ")
+    // ==========================================
+    // MÀU TRẠNG THÁI
+    // ==========================================
 
-            append(notification.orderDate)
+    private fun getStatusColor(status: String): Int {
 
-            append("\n\nTrạng thái: ")
+        return Color.parseColor(
 
-            append(notification.status)
+            when (status) {
 
-            append("\n\nTổng thanh toán: ")
+                "Chờ xử lý" -> "#D97706"
 
-            append("$total VNĐ")
+                "Đã xác nhận" -> "#2563EB"
+
+                "Đang giao hàng" -> "#7C3AED"
+
+                "Hoàn thành" -> "#16A34A"
+
+                "Đã hủy" -> "#DC2626"
+
+                else -> "#757575"
+            }
+        )
+    }
+
+    // ==========================================
+    // CÁC NÚT CHỨC NĂNG
+    // ==========================================
+
+    private fun setupListeners() {
+
+        binding.markAllReadBtn.setOnClickListener {
+
+            markAllAsRead()
         }
 
-        AlertDialog.Builder(this)
+        binding.retryBtn.setOnClickListener {
 
-            .setTitle(notification.title)
-
-            .setMessage(message)
-
-            .setNegativeButton("Đóng", null)
-
-            .setPositiveButton("Lịch sử đơn hàng") { _, _ ->
-
-                startActivity(
-                    Intent(
-                        this,
-                        ProfileActivity::class.java
-                    )
-                )
-
-                finish()
-            }
-
-            .show()
+            loadNotifications()
+        }
     }
 
     // ==========================================
@@ -254,47 +432,46 @@ class NotificationActivity : BaseActivity() {
 
         binding.homeNav.setOnClickListener {
 
-            val intent = Intent(
-                this,
-                MainActivity::class.java
-            )
-
-            intent.flags =
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-
-            startActivity(intent)
-
-            finish()
+            navigateTo(MainActivity::class.java)
         }
 
         binding.cartNav.setOnClickListener {
 
-            startActivity(
-                Intent(
-                    this,
-                    CartActivity::class.java
-                )
-            )
-
-            finish()
+            navigateTo(CartActivity::class.java)
         }
 
         binding.bellNav.setOnClickListener {
 
-            // Đang ở màn hình thông báo
+            if (!isLoading) {
+                loadNotifications()
+            }
         }
 
         binding.profileNav.setOnClickListener {
 
-            startActivity(
-                Intent(
-                    this,
-                    ProfileActivity::class.java
-                )
-            )
-
-            finish()
+            navigateTo(ProfileActivity::class.java)
         }
+    }
+
+    private fun navigateTo(activity: Class<*>) {
+
+        if (isNavigating) return
+
+        isNavigating = true
+
+        val intent = Intent(this, activity)
+
+        intent.flags =
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+        startActivity(intent)
+
+        finish()
+    }
+
+    private fun isActivityValid(): Boolean {
+
+        return !isFinishing && !isDestroyed
     }
 }

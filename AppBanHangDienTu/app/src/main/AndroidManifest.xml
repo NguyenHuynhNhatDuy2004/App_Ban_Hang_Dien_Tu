@@ -123,6 +123,13 @@
         <activity
             android:name=".SeedPcActivity"
             android:exported="false" />
+        <activity
+            android:name=".OrderHistoryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OrderDetailActivity"
+            android:exported="false" />
 
     </application>
     <uses-permission android:name="android.permission.INTERNET" />

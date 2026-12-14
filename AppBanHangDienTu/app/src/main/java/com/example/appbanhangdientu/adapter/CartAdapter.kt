@@ -1,8 +1,8 @@
 
 package com.example.appbanhangdientu.adapter
+
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
 import com.example.appbanhangdientu.databinding.ViewholderCartBinding
 import com.example.appbanhangdientu.model.CartItem
@@ -13,8 +13,16 @@ class CartAdapter(
     private val items: List<CartItem>,
     private val onIncrease: (CartItem) -> Unit = {},
     private val onDecrease: (CartItem) -> Unit = {},
-    private val onDelete: (CartItem) -> Unit = {}
+    private val onDelete: (CartItem) -> Unit = {},
+    private val onProductClick: (CartItem) -> Unit = {}
 ) : RecyclerView.Adapter<CartAdapter.ViewHolder>() {
+
+    private var isBusy = false
+
+    private val formatter =
+        NumberFormat.getCurrencyInstance(
+            Locale("vi", "VN")
+        )
 
     class ViewHolder(
         val binding: ViewholderCartBinding
@@ -41,59 +49,112 @@ class CartAdapter(
 
         val item = items[position]
 
-        val formatter = NumberFormat.getCurrencyInstance(
-            Locale("vi", "VN")
-        )
+        val binding = holder.binding
 
-        holder.binding.pic.setImageResource(
+        binding.pic.setImageResource(
             item.product.imageResId
         )
 
-        holder.binding.titleTxt.text =
+        binding.titleTxt.text =
             item.product.title
 
-        holder.binding.feeEachItem.text =
+        binding.feeEachItem.text =
             formatter.format(item.product.price)
 
-        holder.binding.numberItemTxt.text =
-            "Số lượng: ${item.quantity} (Nhấn để sửa)"
+        binding.numberItemTxt.text =
+            item.quantity.toString()
 
-        holder.itemView.setOnClickListener {
-
-            val options = arrayOf(
-                "Tăng số lượng (+1)",
-                "Giảm số lượng (-1)",
-                "Xóa sản phẩm"
+        binding.itemTotalTxt.text =
+            formatter.format(
+                item.product.price * item.quantity
             )
 
-            AlertDialog.Builder(holder.itemView.context)
-                .setTitle(item.product.title)
-                .setItems(options) { _, which ->
+        // Trạng thái nút tăng giảm
 
-                    when (which) {
-                        0 -> onIncrease(item)
-                        1 -> onDecrease(item)
-                        2 -> {
+        binding.minusBtn.isEnabled =
+            !isBusy && item.quantity > 1
 
-                            AlertDialog.Builder(
-                                holder.itemView.context
-                            )
-                                .setTitle("Xóa sản phẩm")
-                                .setMessage(
-                                    "Bạn có muốn xóa sản phẩm này?"
-                                )
-                                .setPositiveButton("Xóa") { _, _ ->
-                                    onDelete(item)
-                                }
-                                .setNegativeButton("Hủy", null)
-                                .show()
-                        }
-                    }
-                }
-                .setNegativeButton("Đóng", null)
-                .show()
+        binding.plusBtn.isEnabled =
+            !isBusy && item.quantity < 99
+
+        binding.deleteBtn.isEnabled =
+            !isBusy
+
+        binding.minusBtn.alpha =
+            if (binding.minusBtn.isEnabled) {
+                1f
+            } else {
+                0.35f
+            }
+
+        binding.plusBtn.alpha =
+            if (binding.plusBtn.isEnabled) {
+                1f
+            } else {
+                0.35f
+            }
+
+        binding.deleteBtn.alpha =
+            if (isBusy) 0.35f else 1f
+
+        // Tăng số lượng
+
+        binding.plusBtn.setOnClickListener {
+
+            if (!isBusy && item.quantity < 99) {
+
+                onIncrease(item)
+            }
+        }
+
+        // Giảm số lượng
+
+        binding.minusBtn.setOnClickListener {
+
+            if (!isBusy && item.quantity > 1) {
+
+                onDecrease(item)
+            }
+        }
+
+        // Xóa sản phẩm
+
+        binding.deleteBtn.setOnClickListener {
+
+            if (!isBusy) {
+
+                onDelete(item)
+            }
+        }
+
+        // Xem chi tiết sản phẩm
+
+        binding.pic.setOnClickListener {
+
+            if (!isBusy) {
+
+                onProductClick(item)
+            }
+        }
+
+        binding.titleTxt.setOnClickListener {
+
+            if (!isBusy) {
+
+                onProductClick(item)
+            }
         }
     }
 
-    override fun getItemCount(): Int = items.size
+    fun setBusy(busy: Boolean) {
+
+        if (isBusy == busy) return
+
+        isBusy = busy
+
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int =
+        items.size
 }

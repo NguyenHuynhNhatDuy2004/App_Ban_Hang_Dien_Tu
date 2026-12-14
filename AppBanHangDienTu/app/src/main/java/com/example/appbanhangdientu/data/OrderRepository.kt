@@ -1,3 +1,4 @@
+
 package com.example.appbanhangdientu.data
 
 import com.example.appbanhangdientu.model.CartItem
@@ -7,128 +8,298 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 object OrderRepository {
 
-    private val db = FirebaseFirestore.getInstance()
+    private val db =
+        FirebaseFirestore.getInstance()
+
+    const val SHIPPING_FEE = 30000.0
 
     fun createOrder(
+
         customerName: String,
+
         customerPhone: String,
+
         address: String,
+
         cartItems: List<CartItem>,
+
         onSuccess: (String) -> Unit,
-        onError: (Exception) -> Unit
+
+        onError: (Exception) -> Unit,
+
+        fromCart: Boolean = true
+
     ) {
 
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        val uid = FirebaseAuth.getInstance()
+            .currentUser?.uid
 
         if (uid == null) {
-            onError(Exception("Vui lòng đăng nhập"))
+
+            onError(
+                Exception("Vui lòng đăng nhập")
+            )
+
+            return
+        }
+
+        if (customerName.isBlank()) {
+
+            onError(
+                Exception("Tên người nhận không hợp lệ")
+            )
+
+            return
+        }
+
+        if (!customerPhone.matches(
+                Regex("^0[0-9]{9}$")
+            )
+        ) {
+
+            onError(
+                Exception("Số điện thoại không hợp lệ")
+            )
+
+            return
+        }
+
+        if (address.isBlank()) {
+
+            onError(
+                Exception("Địa chỉ không hợp lệ")
+            )
+
             return
         }
 
         if (cartItems.isEmpty()) {
-            onError(Exception("Giỏ hàng đang trống"))
+
+            onError(
+                Exception("Không có sản phẩm đặt mua")
+            )
+
             return
         }
 
-        val orderRef = db.collection("orders").document()
+        if (!fromCart &&
+            (cartItems.size != 1 ||
+                    cartItems.first().quantity != 1)
+        ) {
 
-        val cartRef = db.collection("carts")
-            .document(uid)
-            .collection("items")
+            onError(
+                Exception("Dữ liệu mua ngay không hợp lệ")
+            )
+
+            return
+        }
+
+        if (cartItems.any {
+                it.quantity !in 1..99
+            }
+        ) {
+
+            onError(
+                Exception("Số lượng sản phẩm không hợp lệ")
+            )
+
+            return
+        }
+
+        if (cartItems.map { it.product.id }
+                .distinct().size != cartItems.size
+        ) {
+
+            onError(
+                Exception("Danh sách sản phẩm bị trùng")
+            )
+
+            return
+        }
+
+        val orderRef =
+            db.collection("orders").document()
+
+        val cartRef =
+            db.collection("carts")
+                .document(uid)
+                .collection("items")
 
         db.runTransaction { transaction ->
+
+            var subtotal = 0.0
+
+            // ==================================
+            // ĐỌC VÀ KIỂM TRA SẢN PHẨM
+            // ==================================
 
             val orderItems = cartItems.map { item ->
 
                 val productId = item.product.id
 
-                val cartDocument = transaction.get(
-                    cartRef.document(productId.toString())
-                )
+                var quantity = item.quantity
 
-                val quantity = cartDocument
-                    .getLong("quantity")?.toInt()
-                    ?: throw IllegalStateException(
-                        "Giỏ hàng đã thay đổi"
-                    )
+                // Chỉ kiểm tra giỏ hàng khi
+                // khách hàng mua qua giỏ
 
-                if (quantity != item.quantity) {
+                if (fromCart) {
+
+                    val cartDocument =
+                        transaction.get(
+                            cartRef.document(
+                                productId.toString()
+                            )
+                        )
+
+                    quantity =
+                        cartDocument.getLong("quantity")
+                            ?.toInt()
+                            ?: throw IllegalStateException(
+                                "Giỏ hàng đã thay đổi"
+                            )
+
+                    if (quantity != item.quantity) {
+
+                        throw IllegalStateException(
+                            "Số lượng đã thay đổi. " +
+                                    "Vui lòng tải lại giỏ hàng."
+                        )
+                    }
+                }
+
+                if (quantity !in 1..99) {
+
                     throw IllegalStateException(
-                        "Số lượng đã thay đổi. Vui lòng tải lại giỏ hàng."
+                        "Số lượng không hợp lệ"
                     )
                 }
 
-                val productDocument = transaction.get(
-                    db.collection("products")
-                        .document(productId.toString())
-                )
+                val productDocument =
+                    transaction.get(
+                        db.collection("products")
+                            .document(
+                                productId.toString()
+                            )
+                    )
 
                 if (!productDocument.exists() ||
-                    productDocument.getBoolean("active") == false
+                    productDocument.getBoolean(
+                        "active"
+                    ) == false
                 ) {
+
                     throw IllegalStateException(
-                        "Sản phẩm không còn khả dụng"
+                        "${item.product.title} " +
+                                "không còn kinh doanh"
                     )
                 }
 
-                val price = productDocument.getDouble("price")
-                    ?: throw IllegalStateException(
+                val price =
+                    productDocument.getDouble("price")
+                        ?: throw IllegalStateException(
+                            "Giá sản phẩm không hợp lệ"
+                        )
+
+                if (!price.isFinite() || price <= 0) {
+
+                    throw IllegalStateException(
                         "Giá sản phẩm không hợp lệ"
                     )
+                }
 
-                if (price != item.product.price || price < 0) {
+                if (price != item.product.price) {
+
                     throw IllegalStateException(
-                        "Giá sản phẩm đã thay đổi. Vui lòng tải lại."
+                        "Giá ${item.product.title} " +
+                                "đã thay đổi. Vui lòng tải lại."
                     )
                 }
 
+                subtotal += price * quantity
+
                 hashMapOf(
+
                     "productId" to productId,
+
                     "title" to (
                             productDocument.getString("title")
                                 ?: item.product.title
                             ),
+
                     "price" to price,
+
                     "quantity" to quantity
                 )
             }
 
-            val subtotal = cartItems.sumOf {
-                it.product.price * it.quantity
-            }
+            // ==================================
+            // TÍNH TỔNG TIỀN
+            // ==================================
 
-            val shippingFee = 30000.0
+            val totalPrice =
+                subtotal + SHIPPING_FEE
 
-            val totalPrice = subtotal + shippingFee
+            // ==================================
+            // DỮ LIỆU ĐƠN HÀNG
+            // ==================================
 
             val orderData = hashMapOf(
+
                 "id" to orderRef.id,
+
                 "userId" to uid,
-                "customerName" to customerName,
+
+                "customerName" to customerName.trim(),
+
                 "customerPhone" to customerPhone,
-                "address" to address,
+
+                "address" to address.trim(),
+
                 "subtotal" to subtotal,
-                "shippingFee" to shippingFee,
+
+                "shippingFee" to SHIPPING_FEE,
+
                 "totalPrice" to totalPrice,
+
                 "itemCount" to cartItems.sumOf {
                     it.quantity
                 },
+
                 "paymentMethod" to "COD",
+
                 "paymentStatus" to "Chưa thanh toán",
+
                 "status" to "Chờ xử lý",
-                "createdAt" to FieldValue.serverTimestamp(),
+
+                "createdAt" to
+                        FieldValue.serverTimestamp(),
+
                 "items" to orderItems
             )
 
-            transaction.set(orderRef, orderData)
+            // ==================================
+            // TẠO ĐƠN HÀNG
+            // ==================================
 
-            cartItems.forEach { item ->
+            transaction.set(
+                orderRef,
+                orderData
+            )
 
-                transaction.delete(
-                    cartRef.document(
-                        item.product.id.toString()
+            // ==================================
+            // XÓA SẢN PHẨM ĐÃ MUA KHỎI GIỎ
+            // ==================================
+
+            if (fromCart) {
+
+                cartItems.forEach { item ->
+
+                    transaction.delete(
+                        cartRef.document(
+                            item.product.id.toString()
+                        )
                     )
-                )
+                }
             }
 
             orderRef.id
@@ -137,9 +308,9 @@ object OrderRepository {
 
             onSuccess(orderId)
 
-        }.addOnFailureListener {
+        }.addOnFailureListener { error ->
 
-            onError(it)
+            onError(error)
         }
     }
 }

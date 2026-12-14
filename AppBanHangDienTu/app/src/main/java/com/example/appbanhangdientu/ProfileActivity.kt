@@ -1,251 +1,650 @@
-
 package com.example.appbanhangdientu
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.EditText
-import android.widget.LinearLayout
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.example.appbanhangdientu.data.FirebaseManager
+import com.example.appbanhangdientu.data.ProfileRepository
 import com.example.appbanhangdientu.databinding.ActivityProfileBinding
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.appbanhangdientu.databinding.DialogEditProfileBinding
+import com.example.appbanhangdientu.model.UserProfile
+import com.google.firebase.firestore.ListenerRegistration
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.util.Locale
 
 class ProfileActivity : BaseActivity() {
 
     private lateinit var binding: ActivityProfileBinding
 
-    private val auth = FirebaseAuth.getInstance()
-    private val db = FirebaseFirestore.getInstance()
+    private var currentProfile: UserProfile? = null
+
+    private var profileListener: ListenerRegistration? = null
+
+    private var isSaving = false
+
+    private var isLoadingOrders = false
+
+    private var isNavigating = false
+
+    private var editDialog: AlertDialog? = null
+
+    private val formatter =
+        NumberFormat.getCurrencyInstance(
+            Locale("vi", "VN")
+        )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
-        binding = ActivityProfileBinding.inflate(layoutInflater)
+        binding = ActivityProfileBinding
+            .inflate(layoutInflater)
+
         setContentView(binding.root)
 
-        if (auth.currentUser == null) {
+        if (!FirebaseManager.isLoggedIn()) {
+
             logout()
+
             return
         }
 
-        binding.adminDashboardBtn.visibility =
-            android.view.View.GONE
+        binding.profileEmailTxt.text =
+            FirebaseManager.currentUser?.email ?: ""
+
+        binding.editProfileBtn.isEnabled = false
+
+        setupListeners()
+
+        setupBottomNavigation()
+    }
+
+    override fun onStart() {
+
+        super.onStart()
+
+        if (!isFinishing &&
+            FirebaseManager.isLoggedIn()
+        ) {
+
+            loadProfile()
+        }
+    }
+
+    override fun onResume() {
+
+        super.onResume()
+
+        isNavigating = false
+    }
+
+    override fun onStop() {
+
+        profileListener?.remove()
+
+        profileListener = null
+
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+
+        editDialog?.dismiss()
+
+        editDialog = null
+
+        super.onDestroy()
+    }
+
+    // ==========================================
+    // TẢI THÔNG TIN TÀI KHOẢN
+    // ==========================================
+
+    private fun loadProfile() {
+
+        profileListener?.remove()
+
+        binding.progressBar.visibility =
+            View.VISIBLE
+
+        binding.statusTxt.visibility =
+            View.GONE
+
+        binding.retryBtn.visibility =
+            View.GONE
+
+        binding.editProfileBtn.isEnabled =
+            false
+
+        profileListener =
+            ProfileRepository.listenProfile(
+
+                onSuccess = { profile ->
+
+                    if (isActivityValid()) {
+
+                        if (profile.isLocked) {
+
+                            showMessage(
+                                "Tài khoản của bạn đã bị khóa"
+                            )
+
+                            logout()
+
+                        } else {
+
+                            currentProfile = profile
+
+                            displayProfile(profile)
+
+                            binding.progressBar.visibility =
+                                View.GONE
+
+                            binding.statusTxt.visibility =
+                                View.GONE
+
+                            binding.retryBtn.visibility =
+                                View.GONE
+
+                            binding.editProfileBtn.isEnabled =
+                                !isSaving
+                        }
+                    }
+                },
+
+                onError = { error ->
+
+                    if (isActivityValid()) {
+
+                        binding.progressBar.visibility =
+                            View.GONE
+
+                        binding.statusTxt.visibility =
+                            View.VISIBLE
+
+                        binding.statusTxt.text =
+                            error.message
+                                ?: "Không thể tải hồ sơ"
+
+                        binding.retryBtn.visibility =
+                            View.VISIBLE
+
+                        binding.editProfileBtn.isEnabled =
+                            false
+                    }
+                }
+            )
+    }
+
+    // ==========================================
+    // HIỂN THỊ THÔNG TIN
+    // ==========================================
+
+    private fun displayProfile(
+        profile: UserProfile
+    ) {
+
+        val fullName = profile.fullName.ifBlank {
+            "Khách hàng TechStore"
+        }
+
+        binding.profileNameTxt.text =
+            fullName
+
+        binding.profileEmailTxt.text =
+            profile.email
+
+        binding.fullNameTxt.text =
+            fullName
+
+        binding.emailTxt.text =
+            profile.email.ifBlank {
+                "Chưa cập nhật"
+            }
+
+        binding.phoneTxt.text =
+            profile.phone.ifBlank {
+                "Chưa cập nhật"
+            }
+
+        binding.addressTxt.text =
+            profile.address.ifBlank {
+                "Chưa cập nhật"
+            }
+
+        val avatarLetter =
+            fullName.trim()
+                .split(Regex("\\s+"))
+                .lastOrNull()
+                ?.firstOrNull()
+                ?.uppercaseChar()
+                ?.toString()
+                ?: "?"
+
+        binding.avatarTxt.text =
+            avatarLetter
+    }
+
+    // ==========================================
+    // CHỈNH SỬA HỒ SƠ
+    // ==========================================
+
+    private fun editProfile() {
+
+        if (isSaving ||
+            editDialog?.isShowing == true
+        ) return
+
+        val profile = currentProfile ?: return
+
+        val dialogBinding =
+            DialogEditProfileBinding.inflate(
+                layoutInflater
+            )
+
+        dialogBinding.nameEdt.setText(
+            profile.fullName
+        )
+
+        dialogBinding.emailTxt.text =
+            profile.email
+
+        dialogBinding.phoneEdt.setText(
+            profile.phone
+        )
+
+        dialogBinding.addressEdt.setText(
+            profile.address
+        )
+
+        val dialog = AlertDialog.Builder(this)
+
+            .setTitle("Chỉnh sửa thông tin")
+
+            .setView(dialogBinding.root)
+
+            .setPositiveButton("Lưu", null)
+
+            .setNegativeButton("Hủy", null)
+
+            .create()
+
+        editDialog = dialog
+
+        dialog.setOnDismissListener {
+
+            editDialog = null
+        }
+
+        dialog.show()
+
+        val saveButton =
+            dialog.getButton(
+                AlertDialog.BUTTON_POSITIVE
+            )
+
+        val cancelButton =
+            dialog.getButton(
+                AlertDialog.BUTTON_NEGATIVE
+            )
+
+        fun setSaving(saving: Boolean) {
+
+            isSaving = saving
+
+            saveButton.isEnabled =
+                !saving
+
+            cancelButton.isEnabled =
+                !saving
+
+            saveButton.text =
+                if (saving) {
+                    "Đang lưu..."
+                } else {
+                    "Lưu"
+                }
+
+            dialog.setCancelable(!saving)
+
+            dialog.setCanceledOnTouchOutside(
+                !saving
+            )
+
+            dialogBinding.nameEdt.isEnabled =
+                !saving
+
+            dialogBinding.phoneEdt.isEnabled =
+                !saving
+
+            dialogBinding.addressEdt.isEnabled =
+                !saving
+
+            dialogBinding.saveProgressBar.visibility =
+                if (saving) View.VISIBLE
+                else View.GONE
+
+            binding.editProfileBtn.isEnabled =
+                !saving &&
+                        currentProfile != null
+        }
+
+        saveButton.setOnClickListener {
+
+            if (isSaving) {
+
+                return@setOnClickListener
+            }
+
+            val name =
+                dialogBinding.nameEdt.text
+                    .toString().trim()
+
+            val phone =
+                dialogBinding.phoneEdt.text
+                    .toString().trim()
+
+            val address =
+                dialogBinding.addressEdt.text
+                    .toString().trim()
+
+            dialogBinding.nameEdt.error = null
+
+            dialogBinding.phoneEdt.error = null
+
+            dialogBinding.addressEdt.error = null
+
+            if (name.length !in 2..100) {
+
+                dialogBinding.nameEdt.error =
+                    "Họ tên phải từ 2 đến 100 ký tự"
+
+                dialogBinding.nameEdt.requestFocus()
+
+                return@setOnClickListener
+            }
+
+            if (phone.isNotBlank() &&
+                !phone.matches(
+                    Regex("^0[0-9]{9}$")
+                )
+            ) {
+
+                dialogBinding.phoneEdt.error =
+                    "Số điện thoại không hợp lệ"
+
+                dialogBinding.phoneEdt.requestFocus()
+
+                return@setOnClickListener
+            }
+
+            if (address.length > 500) {
+
+                dialogBinding.addressEdt.error =
+                    "Địa chỉ quá dài"
+
+                return@setOnClickListener
+            }
+
+            if (name == profile.fullName &&
+                phone == profile.phone &&
+                address == profile.address
+            ) {
+
+                showMessage(
+                    "Thông tin chưa thay đổi"
+                )
+
+                dialog.dismiss()
+
+                return@setOnClickListener
+            }
+
+            setSaving(true)
+
+            ProfileRepository.updateProfile(
+
+                fullName = name,
+
+                phone = phone,
+
+                address = address,
+
+                onSuccess = {
+
+                    if (isActivityValid()) {
+
+                        setSaving(false)
+
+                        dialog.dismiss()
+
+                        showMessage(
+                            "Cập nhật thông tin thành công"
+                        )
+                    }
+                },
+
+                onError = { error ->
+
+                    if (isActivityValid()) {
+
+                        setSaving(false)
+
+                        showMessage(
+                            error.message
+                                ?: "Không thể lưu thông tin"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    // ==========================================
+    // LỊCH SỬ ĐƠN HÀNG
+    // ==========================================
+
+    private fun showOrderHistory() {
+
+        if (isSaving || isNavigating) return
+
+        isNavigating = true
+
+        startActivity(
+            Intent(
+                this,
+                OrderHistoryActivity::class.java
+            )
+        )
+    }
+
+    private fun finishLoadingOrders() {
+
+        isLoadingOrders = false
+
+        binding.orderHistoryBtn.isEnabled =
+            true
+
+        binding.orderHistoryBtn.alpha =
+            1f
+    }
+
+    // ==========================================
+    // CÁC NÚT CHỨC NĂNG
+    // ==========================================
+
+    private fun setupListeners() {
 
         binding.editProfileBtn.setOnClickListener {
+
             editProfile()
         }
 
         binding.orderHistoryBtn.setOnClickListener {
+
             showOrderHistory()
+        }
+
+        binding.notificationBtn.setOnClickListener {
+
+            openNotifications()
+        }
+
+        binding.retryBtn.setOnClickListener {
+
+            loadProfile()
         }
 
         binding.logoutBtn.setOnClickListener {
 
-            AlertDialog.Builder(this)
-                .setTitle("Đăng xuất")
-                .setMessage("Bạn có muốn đăng xuất?")
-                .setPositiveButton("Đăng xuất") { _, _ ->
-                    logout()
-                }
-                .setNegativeButton("Hủy", null)
-                .show()
-        }
-
-        binding.homeNav.setOnClickListener {
-
-            val intent = Intent(this, MainActivity::class.java)
-
-            intent.flags =
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-
-            startActivity(intent)
-            finish()
-        }
-
-        binding.cartNav.setOnClickListener {
-            startActivity(Intent(this, CartActivity::class.java))
-            finish()
-        }
-
-        binding.bellNav.setOnClickListener {
-            startActivity(Intent(this, NotificationActivity::class.java))
-            finish()
+            confirmLogout()
         }
     }
 
-    private fun editProfile() {
+    // ==========================================
+    // ĐĂNG XUẤT
+    // ==========================================
 
-        val uid = auth.currentUser?.uid ?: return
+    private fun confirmLogout() {
 
-        val ref = db.collection("users").document(uid)
+        if (isSaving || isNavigating) return
 
-        ref.get()
-            .addOnSuccessListener { document ->
+        AlertDialog.Builder(this)
 
-                val layout = LinearLayout(this)
+            .setTitle("Đăng xuất")
 
-                layout.orientation = LinearLayout.VERTICAL
-                layout.setPadding(48, 16, 48, 16)
+            .setMessage(
+                "Bạn có muốn đăng xuất khỏi TechStore?"
+            )
 
-                val name = EditText(this)
-                name.hint = "Họ và tên"
-                name.setText(document.getString("fullName") ?: "")
+            .setNegativeButton("Hủy", null)
 
-                val phone = EditText(this)
-                phone.hint = "Số điện thoại"
-                phone.inputType = android.text.InputType.TYPE_CLASS_PHONE
-                phone.setText(document.getString("phone") ?: "")
+            .setPositiveButton(
+                "Đăng xuất"
+            ) { _, _ ->
 
-                val address = EditText(this)
-                address.hint = "Địa chỉ"
-                address.setText(document.getString("address") ?: "")
-
-                layout.addView(name)
-                layout.addView(phone)
-                layout.addView(address)
-
-                val dialog = AlertDialog.Builder(this)
-                    .setTitle("Chỉnh sửa hồ sơ")
-                    .setView(layout)
-                    .setPositiveButton("Lưu", null)
-                    .setNegativeButton("Hủy", null)
-                    .create()
-
-                dialog.show()
-
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                    .setOnClickListener {
-
-                        val fullName = name.text.toString().trim()
-                        val phoneNumber = phone.text.toString().trim()
-
-                        if (fullName.isBlank()) {
-                            name.error = "Nhập họ tên"
-                            return@setOnClickListener
-                        }
-
-                        if (
-                            phoneNumber.isNotBlank() &&
-                            !phoneNumber.matches(Regex("^0[0-9]{9}$"))
-                        ) {
-                            phone.error = "Số điện thoại không hợp lệ"
-                            return@setOnClickListener
-                        }
-
-                        ref.update(
-                            mapOf(
-                                "fullName" to fullName,
-                                "phone" to phoneNumber,
-                                "address" to address.text.toString().trim()
-                            )
-                        ).addOnSuccessListener {
-
-                            showMessage("Đã cập nhật hồ sơ")
-                            dialog.dismiss()
-
-                        }.addOnFailureListener {
-
-                            showMessage("Lỗi: ${it.message}")
-                        }
-                    }
-
-            }.addOnFailureListener {
-                showMessage("Lỗi: ${it.message}")
+                logout()
             }
-    }
 
-    private fun showOrderHistory() {
-
-        val uid = auth.currentUser?.uid ?: return
-
-        db.collection("orders")
-            .whereEqualTo("userId", uid)
-            .get()
-            .addOnSuccessListener { snapshot ->
-
-                val orders = snapshot.documents
-                    .sortedByDescending {
-                        it.getTimestamp("createdAt")?.seconds ?: 0L
-                    }
-
-                if (orders.isEmpty()) {
-                    showMessage("Bạn chưa có đơn hàng")
-                    return@addOnSuccessListener
-                }
-
-                val formatter = NumberFormat.getCurrencyInstance(
-                    Locale("vi", "VN")
-                )
-
-                val labels = orders.map {
-
-                    "${it.id}\n" +
-                            "${it.getString("status")}\n" +
-                            formatter.format(it.getDouble("totalPrice") ?: 0.0)
-
-                }.toTypedArray()
-
-                AlertDialog.Builder(this)
-                    .setTitle("Lịch sử đơn hàng")
-                    .setItems(labels) { _, position ->
-
-                        val order = orders[position]
-
-                        val items = order.get("items") as? List<*>
-                            ?: emptyList<Any>()
-
-                        val details = items.mapNotNull { item ->
-
-                            val data = item as? Map<*, *>
-                                ?: return@mapNotNull null
-
-                            "${data["title"]} x${data["quantity"]}"
-
-                        }.joinToString("\n")
-
-                        AlertDialog.Builder(this)
-                            .setTitle("Chi tiết đơn hàng")
-                            .setMessage(
-                                "Mã đơn: ${order.id}\n\n" +
-                                        "$details\n\n" +
-                                        "Địa chỉ: ${order.getString("address")}\n" +
-                                        "Trạng thái: ${order.getString("status")}\n" +
-                                        "Thanh toán: ${order.getString("paymentStatus")}\n" +
-                                        "Tổng tiền: " +
-                                        formatter.format(
-                                            order.getDouble("totalPrice") ?: 0.0
-                                        )
-                            )
-                            .setPositiveButton("Đóng", null)
-                            .show()
-                    }
-                    .setNegativeButton("Đóng", null)
-                    .show()
-
-            }.addOnFailureListener {
-                showMessage("Lỗi: ${it.message}")
-            }
+            .show()
     }
 
     private fun logout() {
 
-        auth.signOut()
+        profileListener?.remove()
 
-        val intent = Intent(this, LoginActivity::class.java)
+        profileListener = null
+
+        currentProfile = null
+
+        FirebaseManager.logout()
+
+        val intent = Intent(
+            this,
+            LoginActivity::class.java
+        )
 
         intent.flags =
             Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TASK
 
         startActivity(intent)
+
         finish()
     }
 
+    // ==========================================
+    // BOTTOM NAVIGATION
+    // ==========================================
+
+    private fun setupBottomNavigation() {
+
+        binding.homeNav.setOnClickListener {
+
+            openHome()
+        }
+
+        binding.cartNav.setOnClickListener {
+
+            if (!isSaving && !isNavigating) {
+
+                isNavigating = true
+
+                startActivity(
+                    Intent(
+                        this,
+                        CartActivity::class.java
+                    )
+                )
+
+                finish()
+            }
+        }
+
+        binding.bellNav.setOnClickListener {
+
+            openNotifications()
+        }
+
+        binding.profileNav.setOnClickListener {
+
+            if (!isSaving) {
+
+                loadProfile()
+            }
+        }
+    }
+
+    private fun openHome() {
+
+        if (isSaving || isNavigating) return
+
+        isNavigating = true
+
+        val intent = Intent(
+            this,
+            MainActivity::class.java
+        )
+
+        intent.flags =
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+        startActivity(intent)
+
+        finish()
+    }
+
+    private fun openNotifications() {
+
+        if (isSaving || isNavigating) return
+
+        isNavigating = true
+
+        startActivity(
+            Intent(
+                this,
+                NotificationActivity::class.java
+            )
+        )
+
+        finish()
+    }
+
+    private fun isActivityValid(): Boolean {
+
+        return !isFinishing && !isDestroyed
+    }
+
     private fun showMessage(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }

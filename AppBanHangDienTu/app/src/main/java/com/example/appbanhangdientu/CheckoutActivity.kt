@@ -1,17 +1,18 @@
-
 package com.example.appbanhangdientu
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.RadioButton
+import android.view.View
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import com.example.appbanhangdientu.data.CartRepository
 import com.example.appbanhangdientu.data.OrderRepository
+import com.example.appbanhangdientu.data.ProductRepository
+import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.databinding.ActivityCheckoutBinding
+import com.example.appbanhangdientu.databinding.ItemCheckoutProductBinding
 import com.example.appbanhangdientu.model.CartItem
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -19,11 +20,19 @@ class CheckoutActivity : BaseActivity() {
 
     private lateinit var binding: ActivityCheckoutBinding
 
-    private var cartItems: List<CartItem> = emptyList()
+    private var orderItems: List<CartItem> = emptyList()
+
+    private var buyNowProductId = -1
+
+    private var isBuyNow = false
+
+    private var isLoading = false
 
     private var isSubmitting = false
 
-    private val shippingFee = 30000.0
+    private var isConfirming = false
+
+    private var orderCompleted = false
 
     private val formatter =
         NumberFormat.getCurrencyInstance(
@@ -31,12 +40,15 @@ class CheckoutActivity : BaseActivity() {
         )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
-        binding = ActivityCheckoutBinding.inflate(layoutInflater)
+        binding = ActivityCheckoutBinding
+            .inflate(layoutInflater)
+
         setContentView(binding.root)
 
-        if (FirebaseAuth.getInstance().currentUser == null) {
+        if (!FirebaseManager.isLoggedIn()) {
 
             startActivity(
                 Intent(this, LoginActivity::class.java)
@@ -46,116 +58,270 @@ class CheckoutActivity : BaseActivity() {
             return
         }
 
+        buyNowProductId =
+            intent.getIntExtra(
+                "BUY_NOW_PRODUCT_ID",
+                -1
+            )
+
+        isBuyNow = buyNowProductId > 0
+
+        binding.orderModeTxt.text =
+            if (isBuyNow) {
+                "Sản phẩm mua ngay"
+            } else {
+                "Sản phẩm trong giỏ hàng"
+            }
+
         binding.confirmOrderBtn.isEnabled = false
 
-        setupPaymentMethods()
         setupListeners()
+
+        setupBackNavigation()
+
         loadCustomerInfo()
-        loadCart()
+
+        loadOrderItems()
     }
 
-    private fun setupPaymentMethods() {
-
-        binding.paymentRadioGroup.clearCheck()
-
-        val unavailableMethods = setOf(
-            R.id.radioMomo,
-            R.id.radioBanking,
-            R.id.radioZaloPay
-        )
-
-        for (i in 0 until binding.paymentRadioGroup.childCount) {
-
-            val view =
-                binding.paymentRadioGroup.getChildAt(i)
-
-            if (view is RadioButton) {
-
-                if (view.id in unavailableMethods) {
-
-                    view.isEnabled = false
-                    view.text = "${view.text} (Chưa hỗ trợ)"
-
-                } else {
-
-                    binding.paymentRadioGroup.check(view.id)
-                }
-            }
-        }
-    }
+    // ==========================================
+    // THÔNG TIN KHÁCH HÀNG
+    // ==========================================
 
     private fun loadCustomerInfo() {
 
-        val uid = FirebaseAuth.getInstance()
-            .currentUser?.uid ?: return
+        val uid =
+            FirebaseManager.currentUserId ?: return
 
-        FirebaseFirestore.getInstance()
-            .collection("users")
+        FirebaseManager.users
             .document(uid)
             .get()
             .addOnSuccessListener { document ->
 
-                if (binding.nameEdt.text.isNullOrBlank()) {
-                    binding.nameEdt.setText(
-                        document.getString("fullName") ?: ""
-                    )
-                }
+                if (isActivityValid()) {
 
-                if (binding.phoneEdt.text.isNullOrBlank()) {
-                    binding.phoneEdt.setText(
-                        document.getString("phone") ?: ""
-                    )
-                }
+                    if (binding.nameEdt.text.isNullOrBlank()) {
 
-                if (binding.addressEdt.text.isNullOrBlank()) {
-                    binding.addressEdt.setText(
-                        document.getString("address") ?: ""
+                        binding.nameEdt.setText(
+                            document.getString("fullName") ?: ""
+                        )
+                    }
+
+                    if (binding.phoneEdt.text.isNullOrBlank()) {
+
+                        binding.phoneEdt.setText(
+                            document.getString("phone") ?: ""
+                        )
+                    }
+
+                    if (binding.addressEdt.text.isNullOrBlank()) {
+
+                        binding.addressEdt.setText(
+                            document.getString("address") ?: ""
+                        )
+                    }
+                }
+            }
+            .addOnFailureListener {
+
+                if (isActivityValid()) {
+
+                    showMessage(
+                        "Không thể tải thông tin cá nhân. " +
+                                "Bạn có thể nhập thủ công."
                     )
                 }
             }
     }
 
-    private fun loadCart() {
+    // ==========================================
+    // TẢI SẢN PHẨM ĐẶT MUA
+    // ==========================================
 
-        binding.confirmOrderBtn.isEnabled = false
+    private fun loadOrderItems() {
 
-        CartRepository.loadCart(
+        if (isLoading ||
+            isSubmitting ||
+            orderCompleted
+        ) return
+
+        orderItems = emptyList()
+
+        binding.orderItemsContainer.removeAllViews()
+
+        binding.retryBtn.visibility = View.GONE
+
+        binding.loadStatusTxt.visibility = View.GONE
+
+        calculateTotal()
+
+        setLoading(true)
+
+        if (isBuyNow) {
+
+            loadBuyNowProduct()
+
+        } else {
+
+            loadCartProducts()
+        }
+    }
+
+    // ==========================================
+    // MUA NGAY
+    // ==========================================
+
+    private fun loadBuyNowProduct() {
+
+        ProductRepository.getProductById(
+
             context = this,
 
-            onSuccess = { items ->
+            productId = buyNowProductId,
 
-                cartItems = items
+            onSuccess = { product ->
 
-                calculateTotal()
+                if (isActivityValid()) {
 
-                binding.confirmOrderBtn.isEnabled =
-                    cartItems.isNotEmpty()
+                    if (product == null) {
 
-                if (cartItems.isEmpty()) {
-                    showMessage("Giỏ hàng đang trống")
+                        showLoadError(
+                            "Sản phẩm không còn kinh doanh"
+                        )
+
+                    } else {
+
+                        orderItems = listOf(
+                            CartItem(product, 1)
+                        )
+
+                        displayOrderItems()
+
+                        setLoading(false)
+                    }
                 }
             },
 
-            onError = {
+            onError = { error ->
 
-                showMessage(
-                    "Lỗi tải giỏ hàng: ${it.message}"
-                )
+                if (isActivityValid()) {
+
+                    showLoadError(
+                        error.message
+                            ?: "Không thể tải sản phẩm"
+                    )
+                }
             }
         )
     }
 
+    // ==========================================
+    // THANH TOÁN GIỎ HÀNG
+    // ==========================================
+
+    private fun loadCartProducts() {
+
+        CartRepository.loadCart(
+
+            context = this,
+
+            onSuccess = { items ->
+
+                if (isActivityValid()) {
+
+                    orderItems = items
+
+                    displayOrderItems()
+
+                    setLoading(false)
+                }
+            },
+
+            onError = { error ->
+
+                if (isActivityValid()) {
+
+                    showLoadError(
+                        error.message
+                            ?: "Không thể tải giỏ hàng"
+                    )
+                }
+            }
+        )
+    }
+
+    // ==========================================
+    // HIỂN THỊ DANH SÁCH SẢN PHẨM
+    // ==========================================
+
+    private fun displayOrderItems() {
+
+        binding.orderItemsContainer.removeAllViews()
+
+        if (orderItems.isEmpty()) {
+
+            binding.loadStatusTxt.text =
+                "Không có sản phẩm để thanh toán"
+
+            binding.loadStatusTxt.visibility =
+                View.VISIBLE
+
+        } else {
+
+            binding.loadStatusTxt.visibility =
+                View.GONE
+        }
+
+        orderItems.forEach { item ->
+
+            val itemBinding =
+                ItemCheckoutProductBinding.inflate(
+                    layoutInflater,
+                    binding.orderItemsContainer,
+                    false
+                )
+
+            itemBinding.productImg.setImageResource(
+                item.product.imageResId
+            )
+
+            itemBinding.productNameTxt.text =
+                item.product.title
+
+            itemBinding.productQuantityTxt.text =
+                "${formatter.format(item.product.price)}" +
+                        " × ${item.quantity}"
+
+            itemBinding.productTotalTxt.text =
+                formatter.format(
+                    item.product.price * item.quantity
+                )
+
+            binding.orderItemsContainer.addView(
+                itemBinding.root
+            )
+        }
+
+        calculateTotal()
+    }
+
+    // ==========================================
+    // TÍNH TỔNG TIỀN
+    // ==========================================
+
     private fun calculateTotal() {
 
-        val subtotal = cartItems.sumOf {
-            it.product.price * it.quantity
-        }
+        val subtotal =
+            orderItems.sumOf { item ->
+                item.product.price * item.quantity
+            }
 
-        val shipping = if (cartItems.isEmpty()) {
-            0.0
-        } else {
-            shippingFee
-        }
+        val shipping =
+            if (orderItems.isEmpty()) {
+                0.0
+            } else {
+                OrderRepository.SHIPPING_FEE
+            }
 
         val total = subtotal + shipping
 
@@ -170,26 +336,26 @@ class CheckoutActivity : BaseActivity() {
 
         binding.barTotalTxt.text =
             formatter.format(total)
-    }
-
-    private fun setupListeners() {
-
-        binding.backBtn.setOnClickListener {
-
-            if (!isSubmitting) {
-                finish()
-            }
-        }
-
-        binding.confirmOrderBtn.setOnClickListener {
-
-            if (!isSubmitting) {
-                confirmOrder()
-            }
-        }
-    }
+    }    // ==========================================
+    // KIỂM TRA THÔNG TIN
+    // ==========================================
 
     private fun confirmOrder() {
+
+        if (isLoading ||
+            isSubmitting ||
+            isConfirming ||
+            orderCompleted
+        ) return
+
+        if (orderItems.isEmpty()) {
+
+            showMessage(
+                "Không có sản phẩm để đặt hàng"
+            )
+
+            return
+        }
 
         val name =
             binding.nameEdt.text.toString().trim()
@@ -200,124 +366,400 @@ class CheckoutActivity : BaseActivity() {
         val address =
             binding.addressEdt.text.toString().trim()
 
-        if (name.isBlank()) {
+        binding.nameEdt.error = null
+
+        binding.phoneEdt.error = null
+
+        binding.addressEdt.error = null
+
+        if (name.length < 2) {
 
             binding.nameEdt.error =
-                "Vui lòng nhập tên người nhận"
+                "Vui lòng nhập họ tên hợp lệ"
+
+            binding.nameEdt.requestFocus()
 
             return
         }
 
-        if (!phone.matches(Regex("^0[0-9]{9}$"))) {
+        if (!phone.matches(
+                Regex("^0[0-9]{9}$")
+            )
+        ) {
 
             binding.phoneEdt.error =
-                "Số điện thoại phải gồm 10 chữ số"
+                "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0"
+
+            binding.phoneEdt.requestFocus()
 
             return
         }
 
-        if (address.isBlank()) {
+        if (address.length < 5) {
 
             binding.addressEdt.error =
-                "Vui lòng nhập địa chỉ giao hàng"
+                "Vui lòng nhập địa chỉ giao hàng chi tiết"
+
+            binding.addressEdt.requestFocus()
 
             return
         }
 
-        if (cartItems.isEmpty()) {
+        isConfirming = true
 
-            showMessage("Giỏ hàng đang trống")
-            return
-        }
+        updateButtons()
 
-        AlertDialog.Builder(this)
+        val totalQuantity =
+            orderItems.sumOf { it.quantity }
+
+        val dialog = AlertDialog.Builder(this)
+
             .setTitle("Xác nhận đặt hàng")
+
             .setMessage(
-                "Người nhận: $name\n" +
-                        "Số điện thoại: $phone\n" +
-                        "Địa chỉ: $address\n" +
-                        "Thanh toán: COD\n" +
+
+                "Người nhận: $name\n\n" +
+
+                        "Số điện thoại: $phone\n\n" +
+
+                        "Địa chỉ: $address\n\n" +
+
+                        "Số lượng: $totalQuantity sản phẩm\n\n" +
+
+                        "Thanh toán: COD\n\n" +
+
                         "Tổng tiền: ${binding.totalTxt.text}"
             )
+
+            .setNegativeButton(
+                "Kiểm tra lại",
+                null
+            )
+
             .setPositiveButton("Đặt hàng") { _, _ ->
 
-                submitOrder(name, phone, address)
+                submitOrder(
+                    name,
+                    phone,
+                    address
+                )
             }
-            .setNegativeButton("Hủy", null)
-            .show()
+
+            .create()
+
+        dialog.setOnDismissListener {
+
+            isConfirming = false
+
+            updateButtons()
+        }
+
+        dialog.show()
     }
 
+    // ==========================================
+    // TẠO ĐƠN HÀNG FIREBASE
+    // ==========================================
+
     private fun submitOrder(
+
         name: String,
+
         phone: String,
+
         address: String
+
     ) {
 
-        if (isSubmitting) return
+        if (isSubmitting ||
+            isLoading ||
+            orderCompleted
+        ) return
 
         isSubmitting = true
 
-        binding.confirmOrderBtn.isEnabled = false
-
-        binding.confirmOrderBtn.text = "Đang đặt hàng..."
+        updateButtons()
 
         OrderRepository.createOrder(
+
             customerName = name,
+
             customerPhone = phone,
+
             address = address,
-            cartItems = cartItems,
+
+            cartItems = orderItems,
+
+            fromCart = !isBuyNow,
 
             onSuccess = { orderId ->
 
-                cartItems = emptyList()
+                if (isActivityValid()) {
 
-                showSuccessDialog(orderId)
+                    orderCompleted = true
+
+                    isSubmitting = false
+
+                    updateButtons()
+
+                    showSuccessDialog(orderId)
+                }
             },
 
-            onError = {
+            onError = { error ->
 
-                isSubmitting = false
+                if (isActivityValid()) {
 
-                binding.confirmOrderBtn.text =
-                    "Xác nhận đặt hàng"
+                    isSubmitting = false
 
-                showMessage(
-                    "Đặt hàng thất bại: ${it.message}"
-                )
+                    showMessage(
+                        "Đặt hàng thất bại: " +
+                                (error.message
+                                    ?: "Vui lòng thử lại")
+                    )
 
-                loadCart()
+                    loadOrderItems()
+                }
             }
         )
     }
 
+    // ==========================================
+    // ĐẶT HÀNG THÀNH CÔNG
+    // ==========================================
+
     private fun showSuccessDialog(orderId: String) {
 
         AlertDialog.Builder(this)
+
             .setTitle("Đặt hàng thành công!")
+
             .setMessage(
-                "Mã đơn hàng: $orderId\n\n" +
-                        "Trạng thái: Chờ xử lý\n" +
+
+                "Mã đơn hàng:\n$orderId\n\n" +
+
+                        "Trạng thái: Chờ xử lý\n\n" +
+
                         "Thanh toán khi nhận hàng (COD)\n\n" +
-                        "Cảm ơn bạn đã mua sắm tại Tech Store!"
+
+                        "Cảm ơn bạn đã mua sắm tại TechStore!"
             )
+
             .setPositiveButton("Về trang chủ") { _, _ ->
 
-                val intent = Intent(
-                    this,
-                    MainActivity::class.java
-                )
-
-                intent.flags =
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TASK
-
-                startActivity(intent)
-
-                finish()
+                openHome()
             }
+
+            .setNegativeButton("Xem đơn hàng") { _, _ ->
+
+                openOrderDetail(orderId)
+            }
+
             .setCancelable(false)
+
             .show()
     }
+
+    // ==========================================
+    // TRẠNG THÁI TẢI DỮ LIỆU
+    // ==========================================
+
+    private fun setLoading(loading: Boolean) {
+
+        isLoading = loading
+
+        binding.progressBar.visibility =
+            if (loading) View.VISIBLE
+            else View.GONE
+
+        updateButtons()
+    }
+
+    private fun showLoadError(message: String) {
+
+        orderItems = emptyList()
+
+        binding.orderItemsContainer.removeAllViews()
+
+        binding.loadStatusTxt.text = message
+
+        binding.loadStatusTxt.visibility =
+            View.VISIBLE
+
+        binding.retryBtn.visibility =
+            View.VISIBLE
+
+        calculateTotal()
+
+        setLoading(false)
+    }
+
+    private fun updateButtons() {
+
+        val enabled =
+            !isLoading &&
+                    !isSubmitting &&
+                    !isConfirming &&
+                    !orderCompleted &&
+                    orderItems.isNotEmpty()
+
+        binding.confirmOrderBtn.isEnabled =
+            enabled
+
+        binding.confirmOrderBtn.alpha =
+            if (enabled) 1f else 0.5f
+
+        binding.confirmOrderBtn.text =
+            when {
+
+                orderCompleted ->
+                    "Đã đặt hàng"
+
+                isSubmitting ->
+                    "Đang đặt hàng..."
+
+                isLoading ->
+                    "Đang tải..."
+
+                else ->
+                    "Đặt hàng"
+            }
+
+        val canEdit =
+            !isSubmitting &&
+                    !isConfirming &&
+                    !orderCompleted
+
+        binding.nameEdt.isEnabled = canEdit
+
+        binding.phoneEdt.isEnabled = canEdit
+
+        binding.addressEdt.isEnabled = canEdit
+
+        binding.retryBtn.isEnabled =
+            !isLoading && !isSubmitting
+    }    // ==========================================
+    // SỰ KIỆN NÚT BẤM
+    // ==========================================
+
+    private fun setupListeners() {
+
+        binding.backBtn.setOnClickListener {
+
+            handleBack()
+        }
+
+        binding.confirmOrderBtn.setOnClickListener {
+
+            confirmOrder()
+        }
+
+        binding.retryBtn.setOnClickListener {
+
+            loadOrderItems()
+        }
+    }
+
+    private fun setupBackNavigation() {
+
+        onBackPressedDispatcher.addCallback(
+
+            this,
+
+            object : OnBackPressedCallback(true) {
+
+                override fun handleOnBackPressed() {
+
+                    handleBack()
+                }
+            }
+        )
+    }
+
+    private fun handleBack() {
+
+        if (isSubmitting) {
+
+            showMessage(
+                "Đang tạo đơn hàng, vui lòng chờ"
+            )
+
+        } else if (orderCompleted) {
+
+            openHome()
+
+        } else {
+
+            finish()
+        }
+    }
+
+    // ==========================================
+    // VỀ TRANG CHỦ
+    // ==========================================
+
+    private fun openHome() {
+
+        val intent = Intent(
+            this,
+            MainActivity::class.java
+        )
+
+        intent.flags =
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+        startActivity(intent)
+
+        finish()
+    }
+
+    // ==========================================
+    // MỞ CHI TIẾT ĐƠN HÀNG
+    // ==========================================
+
+    private fun openOrderDetail(orderId: String) {
+
+        val homeIntent = Intent(
+            this,
+            MainActivity::class.java
+        ).apply {
+
+            flags =
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+
+        val detailIntent = Intent(
+            this,
+            OrderDetailActivity::class.java
+        ).apply {
+
+            putExtra("ORDER_ID", orderId)
+        }
+
+        startActivities(
+            arrayOf(
+                homeIntent,
+                detailIntent
+            )
+        )
+
+        finish()
+    }
+
+    // ==========================================
+    // KIỂM TRA VÒNG ĐỜI ACTIVITY
+    // ==========================================
+
+    private fun isActivityValid(): Boolean {
+
+        return !isFinishing && !isDestroyed
+    }
+
+    // ==========================================
+    // HIỂN THỊ THÔNG BÁO
+    // ==========================================
 
     private fun showMessage(message: String) {
 

@@ -1,4 +1,3 @@
-
 package com.example.appbanhangdientu.buildquest
 
 import com.example.appbanhangdientu.model.PcBuild
@@ -23,12 +22,22 @@ object BuildDemoData {
 
     var devices: List<String> = emptyList()
 
+    fun clearResults() {
+
+        products = emptyList()
+
+        builds = emptyList()
+
+        selectedBuild = null
+    }
+
     fun selectBuild(index: Int): Boolean {
 
         val build = builds.getOrNull(index)
             ?: return false
 
         selectedBuild = build.copy(
+
             components = build.components.toList()
         )
 
@@ -37,32 +46,73 @@ object BuildDemoData {
 
     fun replaceGpu(product: Product?): Boolean {
 
-        val build = selectedBuild ?: return false
+        val build = selectedBuild
+            ?: return false
 
         if (product != null &&
             product.category != "GPU"
         ) {
+
             return false
+        }
+
+        val actualProduct = if (product != null) {
+
+            products.firstOrNull {
+
+                it.id == product.id &&
+                        it.category == "GPU"
+
+            } ?: return false
+
+        } else {
+
+            null
         }
 
         val components = build.components
+
             .filter { it.category != "GPU" }
+
             .toMutableList()
 
-        if (product != null) {
-            components.add(product)
+        if (actualProduct != null) {
+
+            components.add(actualProduct)
         }
 
         val updated = build.copy(
-            components = components
+
+            components = components,
+
+            performance =
+
+                BuildRecommendationEngine
+                    .calculatePerformance(
+
+                        components,
+
+                        purpose
+                    )
         )
 
-        if (updated.totalPrice > budget) {
+        if (
+
+            !updated.totalPrice.isFinite() ||
+
+            updated.totalPrice > budget
+
+        ) {
 
             return false
         }
 
-        if (!CompatibilityChecker.isCompatible(updated)) {
+        if (
+
+            !CompatibilityChecker
+                .isCompatible(updated)
+
+        ) {
 
             return false
         }
@@ -81,7 +131,8 @@ object BuildDemoData {
 
         val formatter =
             NumberFormat.getNumberInstance(
-                Locale("vi", "VN")
+
+                Locale.forLanguageTag("vi-VN")
             )
 
         formatter.maximumFractionDigits = 0

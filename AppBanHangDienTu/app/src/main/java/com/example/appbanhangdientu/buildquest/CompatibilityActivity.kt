@@ -75,8 +75,26 @@ class CompatibilityActivity : Activity() {
         )
 
         bannerDescription.text =
+
             "Đạt ${results.count { it.passed }}" +
-                    "/${results.size} điều kiện kiểm tra"
+                    "/${results.size} điều kiện kiểm tra\n\n" +
+
+                    "Ngân sách: " +
+
+                    BuildDemoData.formatPrice(
+                        BuildDemoData.budget.toDouble()
+                    ) +
+
+                    "\nCòn lại: " +
+
+                    BuildDemoData.formatPrice(
+
+                        BuildDemoData.budget -
+                                build.totalPrice
+                    ) +
+
+                    "\n\nKết quả chỉ đánh giá " +
+                    "tính tương thích cơ bản."
 
         // Xóa các kết quả hardcode trong XML
 
@@ -283,5 +301,24 @@ class CompatibilityActivity : Activity() {
                 }
             }
         )
+    }@Suppress("DEPRECATION")
+    override fun onBackPressed() {
+
+        if (isAdding) {
+
+            Toast.makeText(
+
+                this,
+
+                "Đang thêm cấu hình, vui lòng chờ",
+
+                Toast.LENGTH_SHORT
+
+            ).show()
+
+        } else {
+
+            super.onBackPressed()
+        }
     }
 }
