@@ -118,12 +118,6 @@
             android:name=".buildquest.CompatibilityActivity"
             android:exported="false" />
         <activity
-            android:name=".SeedDataActivity"
-            android:exported="false" />
-        <activity
-            android:name=".SeedPcActivity"
-            android:exported="false" />
-        <activity
             android:name=".OrderHistoryActivity"
             android:exported="false" />
 
