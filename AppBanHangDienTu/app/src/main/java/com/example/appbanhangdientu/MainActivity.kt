@@ -1,95 +1,604 @@
+
 package com.example.appbanhangdientu
 
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
+import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.appbanhangdientu.adapter.CategoryAdapter
 import com.example.appbanhangdientu.adapter.ProductAdapter
-import com.example.appbanhangdientu.data.MockData
+import com.example.appbanhangdientu.buildquest.BuildQuestActivity
+import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.databinding.ActivityMainBinding
 import com.example.appbanhangdientu.model.Product
-
-import com.example.appbanhangdientu.buildquest.BuildQuestActivity
-
+import com.google.firebase.firestore.ListenerRegistration
+import java.text.Normalizer
+import java.util.Locale
+import com.example.appbanhangdientu.data.NotificationRepository
+import com.example.appbanhangdientu.data.NotificationReadStore
+import com.example.appbanhangdientu.model.OrderNotification
 class MainActivity : BaseActivity() {
+
     private lateinit var binding: ActivityMainBinding
-    private var allProducts: List<Product> = MockData.products
+
+    private var allProducts: List<Product> =
+        emptyList()
+
+    private var selectedCategory = "Tất cả"
+
+    private var categoryAdapter: CategoryAdapter? =
+        null
+
+    private var productListener: ListenerRegistration? =
+        null
+    private var notificationListener:
+            ListenerRegistration? = null
+
+    private var latestNotifications:
+            List<OrderNotification> = emptyList()
+    private var categoryListener: ListenerRegistration? =
+        null
+
+    private var isLoading = true
+
+    private var loadError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
+
+        binding = ActivityMainBinding
+            .inflate(layoutInflater)
+
         setContentView(binding.root)
 
-        initCategories()
-        initProducts()
+        selectedCategory =
+            savedInstanceState?.getString("CATEGORY")
+                ?: "Tất cả"
+
+        binding.searchEdt.setText(
+            savedInstanceState?.getString("SEARCH") ?: ""
+        )
+
+        initRecyclerViews()
+
         initListeners()
+
         initSearch()
     }
 
-    private fun initCategories() {
+    override fun onStart() {
+
+        super.onStart()
+
+        loadFirebaseData()
+        listenUnreadNotifications()
+    }
+
+    override fun onStop() {
+
+        productListener?.remove()
+
+        categoryListener?.remove()
+
+        productListener = null
+
+        categoryListener = null
+        notificationListener?.remove()
+
+        notificationListener = null
+
+        super.onStop()
+    }
+
+    override fun onSaveInstanceState(
+        outState: Bundle
+    ) {
+
+        outState.putString(
+            "CATEGORY",
+            selectedCategory
+        )
+
+        outState.putString(
+            "SEARCH",
+            binding.searchEdt.text.toString()
+        )
+
+        super.onSaveInstanceState(outState)
+    }
+
+    // ==========================================
+    // RECYCLERVIEW
+    // ==========================================
+
+    private fun initRecyclerViews() {
+
         binding.categoryView.layoutManager =
-            LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        binding.categoryView.adapter = CategoryAdapter(MockData.categories)
+            LinearLayoutManager(
+                this,
+                LinearLayoutManager.HORIZONTAL,
+                false
+            )
+
+        binding.productView.layoutManager =
+            GridLayoutManager(this, 2)
+
+        binding.productView.adapter =
+            ProductAdapter(emptyList())
+
+        binding.productView.isNestedScrollingEnabled =
+            false
     }
 
-    private fun initProducts() {
-        binding.productView.layoutManager = GridLayoutManager(this, 2)
-        binding.productView.adapter = ProductAdapter(allProducts)
+    // ==========================================
+    // FIREBASE
+    // ==========================================
+
+    private fun loadFirebaseData() {
+
+        productListener?.remove()
+
+        categoryListener?.remove()
+
+        isLoading = true
+
+        loadError = null
+
+        filterProducts()
+
+        categoryListener =
+            ProductRepository.listenCategories(
+
+                onSuccess = { categories ->
+
+                    if (categories.none {
+                            it.title.equals(
+                                selectedCategory,
+                                ignoreCase = true
+                            )
+                        }) {
+
+                        selectedCategory = "Tất cả"
+                    }
+
+                    categoryAdapter =
+                        CategoryAdapter(categories) {
+                                category ->
+
+                            selectedCategory =
+                                category.title
+
+                            filterProducts()
+                        }
+
+                    categoryAdapter
+                        ?.setSelectedCategory(
+                            selectedCategory
+                        )
+
+                    binding.categoryView.adapter =
+                        categoryAdapter
+
+                    filterProducts()
+                },
+
+                onError = { error ->
+
+                    showMessage(
+                        "Lỗi tải danh mục: ${error.message}"
+                    )
+                }
+            )
+
+        productListener =
+            ProductRepository.listenProducts(
+
+                context = this,
+
+                onSuccess = { products ->
+
+                    allProducts = products
+
+                    isLoading = false
+
+                    loadError = null
+
+                    filterProducts()
+                },
+
+                onError = { error ->
+
+                    isLoading = false
+
+                    loadError =
+                        error.message
+                            ?: "Không thể tải sản phẩm"
+
+                    filterProducts()
+                }
+            )
     }
 
+    // ==========================================
+    // TÌM KIẾM KHÔNG DẤU
+    // ==========================================
+
+    private fun normalizeText(value: String): String {
+
+        return Normalizer.normalize(
+            value.lowercase(Locale.ROOT),
+            Normalizer.Form.NFD
+        )
+            .replace("\\p{M}+".toRegex(), "")
+            .replace('đ', 'd')
+            .trim()
+    }
+
+    // ==========================================
+    // LỌC SẢN PHẨM
+    // ==========================================
+
+    private fun filterProducts() {
+
+        val searchText =
+            binding.searchEdt.text.toString()
+
+        val query =
+            normalizeText(searchText)
+
+        binding.clearSearchBtn.visibility =
+            if (searchText.isNotEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+        binding.productTitleTxt.text =
+            if (selectedCategory == "Tất cả") {
+
+                "Tất cả sản phẩm"
+
+            } else {
+
+                selectedCategory
+            }
+
+        binding.progressBar.visibility =
+            if (isLoading) View.VISIBLE
+            else View.GONE
+
+        if (isLoading) {
+
+            binding.productView.visibility =
+                View.GONE
+
+            binding.emptyLayout.visibility =
+                View.GONE
+
+            binding.productCountTxt.text =
+                "Đang tải..."
+
+            return
+        }
+
+        if (loadError != null) {
+
+            binding.productView.visibility =
+                View.GONE
+
+            binding.emptyLayout.visibility =
+                View.VISIBLE
+
+            binding.productCountTxt.text = ""
+
+            binding.emptyTxt.text =
+                "Không thể tải sản phẩm.\n" +
+                        "Vui lòng kiểm tra kết nối mạng."
+
+            binding.resetFilterBtn.text =
+                "Thử lại"
+
+            return
+        }
+
+        val filteredList =
+            allProducts.filter { product ->
+
+                val matchCategory =
+                    selectedCategory == "Tất cả" ||
+                            product.category.equals(
+                                selectedCategory,
+                                ignoreCase = true
+                            )
+
+                val searchableText =
+                    normalizeText(
+                        product.title + " " +
+                                product.category + " " +
+                                product.description + " " +
+                                product.specifications.values
+                                    .joinToString(" ")
+                    )
+
+                val matchSearch =
+                    query.split(Regex("\\s+"))
+                        .all { word ->
+                            searchableText.contains(word)
+                        }
+
+                matchCategory && matchSearch
+            }
+
+        binding.productCountTxt.text =
+            "${filteredList.size} sản phẩm"
+
+        binding.productView.adapter =
+            ProductAdapter(filteredList)
+
+        binding.productView.visibility =
+            if (filteredList.isEmpty()) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
+
+        binding.emptyLayout.visibility =
+            if (filteredList.isEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+        binding.emptyTxt.text =
+            if (allProducts.isEmpty()) {
+
+                "Cửa hàng chưa có sản phẩm"
+
+            } else {
+
+                "Không tìm thấy sản phẩm phù hợp"
+            }
+
+        binding.resetFilterBtn.text =
+            "Xem tất cả sản phẩm"
+    }
+
+    // ==========================================
+    // ĐẶT LẠI BỘ LỌC
+    // ==========================================
+
+    private fun resetFilters() {
+
+        selectedCategory = "Tất cả"
+
+        categoryAdapter
+            ?.setSelectedCategory("Tất cả")
+
+        binding.categoryView.scrollToPosition(0)
+
+        binding.searchEdt.setText("")
+
+        binding.searchEdt.clearFocus()
+
+        hideKeyboard()
+
+        filterProducts()
+    }
+
+    // ==========================================
+    // SỰ KIỆN NÚT BẤM
+    // ==========================================
+    override fun onResume() {
+
+        super.onResume()
+
+        updateNotificationBadge()
+    }
     private fun initListeners() {
+
         binding.cartBtn.setOnClickListener {
-            startActivity(Intent(this, CartActivity::class.java))
+
+            openScreen(CartActivity::class.java)
         }
 
         binding.bellBtn.setOnClickListener {
-            startActivity(Intent(this, NotificationActivity::class.java))
+
+            openScreen(NotificationActivity::class.java)
         }
 
-        // Bottom Navigation Bar
         binding.homeNav.setOnClickListener {
-            // Already on Home screen
+
+            resetFilters()
         }
 
         binding.cartNav.setOnClickListener {
-            startActivity(Intent(this, CartActivity::class.java))
+
+            openScreen(CartActivity::class.java)
         }
 
         binding.bellNav.setOnClickListener {
-            startActivity(Intent(this, NotificationActivity::class.java))
+
+            openScreen(NotificationActivity::class.java)
         }
 
         binding.profileNav.setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
+
+            openScreen(ProfileActivity::class.java)
         }
 
         binding.btnBuildQuest.setOnClickListener {
-            startActivity(
-                Intent(this, BuildQuestActivity::class.java)
-            )
+
+            openScreen(BuildQuestActivity::class.java)
         }
 
+        binding.clearSearchBtn.setOnClickListener {
+
+            binding.searchEdt.setText("")
+        }
+
+        binding.resetFilterBtn.setOnClickListener {
+
+            if (loadError != null) {
+
+                loadFirebaseData()
+
+            } else {
+
+                resetFilters()
+            }
+        }
     }
 
+    // ==========================================
+    // SEARCH
+    // ==========================================
+
     private fun initSearch() {
-        binding.searchEdt.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val query = s.toString().trim()
-                val filteredList = if (query.isEmpty()) {
-                    allProducts
-                } else {
-                    allProducts.filter { product ->
-                        product.title.contains(query, ignoreCase = true) ||
-                        product.category.contains(query, ignoreCase = true)
+
+        binding.searchEdt.addTextChangedListener(
+
+            object : TextWatcher {
+
+                override fun beforeTextChanged(
+                    s: CharSequence?,
+                    start: Int,
+                    count: Int,
+                    after: Int
+                ) {}
+
+                override fun onTextChanged(
+                    s: CharSequence?,
+                    start: Int,
+                    before: Int,
+                    count: Int
+                ) {
+
+                    filterProducts()
+                }
+
+                override fun afterTextChanged(
+                    s: Editable?
+                ) {}
+            }
+        )
+
+        binding.searchEdt.setOnEditorActionListener {
+                _, actionId, _ ->
+
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+
+                hideKeyboard()
+
+                binding.searchEdt.clearFocus()
+
+                filterProducts()
+
+                true
+
+            } else {
+
+                false
+            }
+        }
+    }
+
+    // ==========================================
+    // ĐIỀU HƯỚNG
+    // ==========================================
+
+    private fun openScreen(destination: Class<*>) {
+
+        hideKeyboard()
+
+        startActivity(
+            Intent(this, destination)
+        )
+    }
+
+    private fun hideKeyboard() {
+
+        val manager =
+            getSystemService(
+                Context.INPUT_METHOD_SERVICE
+            ) as InputMethodManager
+
+        manager.hideSoftInputFromWindow(
+            binding.searchEdt.windowToken,
+            0
+        )
+    }
+
+    private fun showMessage(message: String) {
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+    private fun listenUnreadNotifications() {
+
+        notificationListener?.remove()
+
+        binding.notificationBadge.visibility =
+            View.GONE
+
+        latestNotifications = emptyList()
+
+        notificationListener =
+            NotificationRepository.listenNotifications(
+
+                onSuccess = { notifications ->
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        latestNotifications = notifications
+
+                        updateNotificationBadge()
+                    }
+                },
+
+                onError = {
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        latestNotifications = emptyList()
+
+                        binding.notificationBadge.visibility =
+                            View.GONE
                     }
                 }
-                binding.productView.adapter = ProductAdapter(filteredList)
+            )
+    }
+
+    private fun updateNotificationBadge() {
+
+        val count =
+            NotificationReadStore.countUnread(
+                this,
+                latestNotifications
+            )
+
+        binding.notificationBadge.visibility =
+            if (count > 0) View.VISIBLE
+            else View.GONE
+
+        binding.notificationBadge.text =
+            if (count > 99) {
+                "99+"
+            } else {
+                count.toString()
             }
-            override fun afterTextChanged(s: Editable?) {}
-        })
+
+        binding.bellBtn.contentDescription =
+            "Thông báo, $count chưa đọc"
     }
 }

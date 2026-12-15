@@ -1,37 +1,136 @@
 package com.example.appbanhangdientu.adapter
 
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.example.appbanhangdientu.databinding.ViewholderAdminProductBinding
-import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.AdminProduct
 import java.text.NumberFormat
 import java.util.Locale
 
 class AdminProductAdapter(
-    private val items: MutableList<Product>,
-    private val onEditClick: (Product) -> Unit,
-    private val onDeleteClick: (Product) -> Unit
+
+    private val onEditClick: (AdminProduct) -> Unit,
+
+    private val onStatusClick: (AdminProduct) -> Unit
+
 ) : RecyclerView.Adapter<AdminProductAdapter.ViewHolder>() {
 
-    class ViewHolder(val binding: ViewholderAdminProductBinding) : RecyclerView.ViewHolder(binding.root)
+    private var items:
+            List<AdminProduct> = emptyList()
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val binding = ViewholderAdminProductBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    private val formatter =
+        NumberFormat.getCurrencyInstance(
+            Locale("vi", "VN")
+        )
+
+    class ViewHolder(
+        val binding: ViewholderAdminProductBinding
+    ) : RecyclerView.ViewHolder(binding.root)
+
+    fun submitList(products: List<AdminProduct>) {
+
+        items = products.toList()
+
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(
+
+        parent: ViewGroup,
+
+        viewType: Int
+
+    ): ViewHolder {
+
+        val binding =
+            ViewholderAdminProductBinding.inflate(
+
+                LayoutInflater.from(parent.context),
+
+                parent,
+
+                false
+            )
+
         return ViewHolder(binding)
     }
 
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val item = items[position]
-        val formatter = NumberFormat.getCurrencyInstance(Locale.Builder().setLanguage("vi").setRegion("VN").build())
+    override fun onBindViewHolder(
 
-        holder.binding.pic.setImageResource(item.imageResId)
-        holder.binding.titleTxt.text = item.title
-        holder.binding.priceTxt.text = formatter.format(item.price)
+        holder: ViewHolder,
 
-        holder.binding.editBtn.setOnClickListener { onEditClick(item) }
-        holder.binding.deleteBtn.setOnClickListener { onDeleteClick(item) }
+        position: Int
+
+    ) {
+
+        val product = items[position]
+
+        with(holder.binding) {
+
+            pic.setImageResource(product.imageResId)
+
+            titleTxt.text = product.title
+
+            categoryTxt.text =
+                "${product.category} • SP${product.id}"
+
+            priceTxt.text =
+                formatter.format(product.price)
+
+            statusTxt.text =
+                if (product.active) {
+
+                    "Đang kinh doanh"
+
+                } else {
+
+                    "Ngừng kinh doanh"
+                }
+
+            statusTxt.setTextColor(
+
+                Color.parseColor(
+
+                    if (product.active) "#16A34A"
+                    else "#DC2626"
+                )
+            )
+
+            deleteBtn.text =
+                if (product.active) {
+
+                    "Ngừng bán"
+
+                } else {
+
+                    "Khôi phục"
+                }
+
+            deleteBtn.setTextColor(
+
+                Color.parseColor(
+
+                    if (product.active) "#DC2626"
+                    else "#16A34A"
+                )
+            )
+
+            editBtn.setOnClickListener {
+
+                onEditClick(product)
+            }
+
+            deleteBtn.setOnClickListener {
+
+                onStatusClick(product)
+            }
+        }
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int {
+
+        return items.size
+    }
 }

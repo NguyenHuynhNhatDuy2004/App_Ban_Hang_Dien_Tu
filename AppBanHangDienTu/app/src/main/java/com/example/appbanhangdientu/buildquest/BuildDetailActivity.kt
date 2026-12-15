@@ -5,38 +5,33 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.example.appbanhangdientu.R
 
 class BuildDetailActivity : Activity() {
 
     private lateinit var txtBuildName: TextView
-    private lateinit var txtSelectedGPU: TextView
     private lateinit var txtBuildTotal: TextView
+    private lateinit var layoutComponents: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
+
         setContentView(R.layout.activity_build_detail)
 
-        val type = intent.getIntExtra("BUILD_TYPE", 1)
-        BuildDemoData.selectBuild(type)
-
         txtBuildName = findViewById(R.id.txtBuildName)
-        txtSelectedGPU = findViewById(R.id.txtSelectedGPU)
+
         txtBuildTotal = findViewById(R.id.txtBuildTotal)
 
-        findViewById<Button>(R.id.btnChangeGPU)
-            .setOnClickListener {
-                startActivity(
-                    Intent(
-                        this,
-                        ChangeComponentActivity::class.java
-                    )
-                )
-            }
+        layoutComponents =
+            findViewById(R.id.layoutComponents)
 
         findViewById<Button>(R.id.btnCheckCompatibility)
             .setOnClickListener {
+
                 startActivity(
                     Intent(
                         this,
@@ -47,41 +42,149 @@ class BuildDetailActivity : Activity() {
 
         findViewById<Button>(R.id.btnBackDetail)
             .setOnClickListener {
+
                 finish()
             }
     }
 
     override fun onResume() {
+
         super.onResume()
+
         updateUI()
     }
 
-    private fun updateUI() {
-        val data = BuildDemoData
-        val type = data.buildType
+    private fun dp(value: Int): Int {
 
-        txtBuildName.text = data.names[type]
-        txtSelectedGPU.text =
-            "GPU - ${data.gpuNames[data.gpuIndex]}"
+        return (value * resources.displayMetrics.density)
+            .toInt()
+    }
+
+    private fun updateUI() {
+
+        val build = BuildDemoData.selectedBuild
+
+        if (build == null) {
+
+            Toast.makeText(
+                this,
+                "Vui lòng chọn lại cấu hình",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            finish()
+
+            return
+        }
+
+        txtBuildName.text = build.name
 
         txtBuildTotal.text =
-            "Tổng cộng: ${data.formatPrice(data.totalPrice())}"
+            "Tổng cộng: " +
+                    BuildDemoData.formatPrice(build.totalPrice)
 
-        val components = findViewById<android.widget.LinearLayout>(
-            R.id.layoutComponents
+        layoutComponents.removeAllViews()
+
+        val categories = listOf(
+            "CPU",
+            "Mainboard",
+            "RAM",
+            "GPU",
+            "SSD",
+            "PSU",
+            "Case",
+            "Màn hình",
+            "Bàn phím",
+            "Chuột"
         )
 
-        val cpu = components.getChildAt(0) as TextView
-        val mainboard = components.getChildAt(1) as TextView
-        val ram = components.getChildAt(2) as TextView
-        val ssd = components.getChildAt(5) as TextView
-        val psu = components.getChildAt(6) as TextView
+        categories.forEach { category ->
 
-        cpu.text = "CPU - ${data.cpus[type]}"
-        mainboard.text =
-            "Mainboard - ${data.mainboards[type]}"
-        ram.text = "RAM - ${data.rams[type]}"
-        ssd.text = "SSD - ${data.ssds[type]}"
-        psu.text = data.psus[type]
+            val product = build.getComponent(category)
+
+            if (product != null || category == "GPU") {
+
+                val textView = TextView(this).apply {
+
+                    text = if (product != null) {
+
+                        "$category - ${product.title}\n" +
+                                BuildDemoData.formatPrice(product.price)
+
+                    } else {
+
+                        "GPU - Đồ họa tích hợp"
+                    }
+
+                    textSize = 16f
+
+                    setTextColor(
+                        android.graphics.Color.parseColor(
+                            "#172033"
+                        )
+                    )
+
+                    setPadding(
+                        dp(18), dp(18),
+                        dp(18), dp(18)
+                    )
+
+                    setBackgroundResource(
+                        R.drawable.bg_build_option
+                    )
+                }
+
+                val params = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+
+                params.topMargin = dp(10)
+
+                layoutComponents.addView(
+                    textView,
+                    params
+                )
+
+                if (category == "GPU") {
+
+                    val changeButton = Button(this).apply {
+
+                        text = "Thay đổi card đồ họa"
+
+                        isAllCaps = false
+
+                        backgroundTintList =
+                            android.content.res.ColorStateList
+                                .valueOf(
+                                    android.graphics.Color
+                                        .parseColor("#625DE8")
+                                )
+
+                        setTextColor(
+                            android.graphics.Color.WHITE
+                        )
+
+                        setOnClickListener {
+
+                            startActivity(
+                                Intent(
+                                    this@BuildDetailActivity,
+                                    ChangeComponentActivity::class.java
+                                )
+                            )
+                        }
+                    }
+
+                    layoutComponents.addView(
+                        changeButton,
+                        LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            dp(48)
+                        )
+                    )
+                }
+            }
+        }
     }
 }
