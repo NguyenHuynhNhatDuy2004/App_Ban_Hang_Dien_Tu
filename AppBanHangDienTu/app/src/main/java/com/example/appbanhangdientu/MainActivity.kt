@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.appbanhangdientu.adapter.CategoryAdapter
 import com.example.appbanhangdientu.adapter.ProductAdapter
 import com.example.appbanhangdientu.buildquest.BuildQuestActivity
+import com.example.appbanhangdientu.data.FavoriteRepository
+import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.databinding.ActivityMainBinding
 import com.example.appbanhangdientu.model.Product
@@ -36,7 +38,15 @@ class MainActivity : BaseActivity() {
     private var categoryAdapter: CategoryAdapter? =
         null
 
+    private lateinit var productAdapter: ProductAdapter
+
+    private var favoriteIds: Set<Int> = emptySet()
+
+    private val busyFavoriteIds = mutableSetOf<Int>()
+
     private var productListener: ListenerRegistration? =
+        null
+    private var favoriteListener: ListenerRegistration? =
         null
     private var notificationListener:
             ListenerRegistration? = null
@@ -79,6 +89,7 @@ class MainActivity : BaseActivity() {
         super.onStart()
 
         loadFirebaseData()
+        listenFavorites()
         listenUnreadNotifications()
     }
 
@@ -88,9 +99,13 @@ class MainActivity : BaseActivity() {
 
         categoryListener?.remove()
 
+        favoriteListener?.remove()
+
         productListener = null
 
         categoryListener = null
+
+        favoriteListener = null
         notificationListener?.remove()
 
         notificationListener = null
@@ -131,8 +146,17 @@ class MainActivity : BaseActivity() {
         binding.productView.layoutManager =
             GridLayoutManager(this, 2)
 
+        productAdapter = ProductAdapter(
+            items = emptyList(),
+            favoriteIds = favoriteIds,
+            busyFavoriteIds = busyFavoriteIds,
+            onFavoriteClick = { product ->
+                toggleFavorite(product)
+            }
+        )
+
         binding.productView.adapter =
-            ProductAdapter(emptyList())
+            productAdapter
 
         binding.productView.isNestedScrollingEnabled =
             false
@@ -340,8 +364,7 @@ class MainActivity : BaseActivity() {
         binding.productCountTxt.text =
             "${filteredList.size} sản phẩm"
 
-        binding.productView.adapter =
-            ProductAdapter(filteredList)
+        productAdapter.updateProducts(filteredList)
 
         binding.productView.visibility =
             if (filteredList.isEmpty()) {
@@ -600,5 +623,129 @@ class MainActivity : BaseActivity() {
 
         binding.bellBtn.contentDescription =
             "Thông báo, $count chưa đọc"
+    }
+
+    // ==========================================
+    // YÊU THÍCH
+    // ==========================================
+
+    private fun listenFavorites() {
+
+        favoriteListener?.remove()
+
+        favoriteListener =
+            FavoriteRepository.listenFavoriteIds(
+
+                context = this,
+
+                onSuccess = { ids ->
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        favoriteIds = ids
+
+                        productAdapter.updateFavoriteState(
+                            newFavoriteIds = favoriteIds,
+                            newBusyIds = busyFavoriteIds.toSet()
+                        )
+                    }
+                },
+
+                onError = {
+                    // Không làm gián đoạn màn hình chính nếu người dùng chưa có quyền đọc favorites
+                }
+            )
+    }
+
+    private fun toggleFavorite(product: Product) {
+
+        if (!FirebaseManager.isLoggedIn()) {
+
+            showMessage("Vui lòng đăng nhập để lưu sản phẩm yêu thích")
+
+            startActivity(Intent(this, LoginActivity::class.java))
+
+            return
+        }
+
+        if (busyFavoriteIds.contains(product.id)) return
+
+        val wasFavorite = favoriteIds.contains(product.id)
+
+        val optimisticIds =
+            if (wasFavorite) {
+                favoriteIds - product.id
+            } else {
+                favoriteIds + product.id
+            }
+
+        busyFavoriteIds.add(product.id)
+
+        favoriteIds = optimisticIds
+
+        productAdapter.updateFavoriteState(
+            newFavoriteIds = favoriteIds,
+            newBusyIds = busyFavoriteIds.toSet()
+        )
+
+        FavoriteRepository.toggleFavorite(
+
+            context = this,
+
+            productId = product.id,
+
+            onSuccess = { isFavorite ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    busyFavoriteIds.remove(product.id)
+
+                    favoriteIds =
+                        if (isFavorite) {
+                            favoriteIds + product.id
+                        } else {
+                            favoriteIds - product.id
+                        }
+
+                    productAdapter.updateFavoriteState(
+                        newFavoriteIds = favoriteIds,
+                        newBusyIds = busyFavoriteIds.toSet()
+                    )
+
+                    showMessage(
+                        if (isFavorite) {
+                            "Đã thêm ${product.title} vào yêu thích"
+                        } else {
+                            "Đã bỏ ${product.title} khỏi yêu thích"
+                        }
+                    )
+                }
+            },
+
+            onError = { error ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    busyFavoriteIds.remove(product.id)
+
+                    favoriteIds =
+                        if (wasFavorite) {
+                            favoriteIds + product.id
+                        } else {
+                            favoriteIds - product.id
+                        }
+
+                    productAdapter.updateFavoriteState(
+                        newFavoriteIds = favoriteIds,
+                        newBusyIds = busyFavoriteIds.toSet()
+                    )
+
+                    showMessage(
+                        error.message
+                            ?: "Không thể cập nhật yêu thích"
+                    )
+                }
+            }
+        )
     }
 }

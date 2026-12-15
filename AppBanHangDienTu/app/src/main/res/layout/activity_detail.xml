@@ -32,11 +32,15 @@
 
         <ImageView
             android:id="@+id/favBtn"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:src="@drawable/fav_icon" />
+            android:clickable="true"
+            android:contentDescription="Yêu thích"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_favorite_border" />
     </RelativeLayout>
 
     <ScrollView

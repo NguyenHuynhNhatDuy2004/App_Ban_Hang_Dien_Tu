@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.example.appbanhangdientu.data.FavoriteRepository
 import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProfileRepository
 import com.example.appbanhangdientu.databinding.ActivityProfileBinding
@@ -22,6 +23,8 @@ class ProfileActivity : BaseActivity() {
     private var currentProfile: UserProfile? = null
 
     private var profileListener: ListenerRegistration? = null
+
+    private var favoriteListener: ListenerRegistration? = null
 
     private var isSaving = false
 
@@ -71,6 +74,7 @@ class ProfileActivity : BaseActivity() {
         ) {
 
             loadProfile()
+            listenFavoriteCount()
         }
     }
 
@@ -86,6 +90,10 @@ class ProfileActivity : BaseActivity() {
         profileListener?.remove()
 
         profileListener = null
+
+        favoriteListener?.remove()
+
+        favoriteListener = null
 
         super.onStop()
     }
@@ -444,8 +452,48 @@ class ProfileActivity : BaseActivity() {
     }
 
     // ==========================================
-    // LỊCH SỬ ĐƠN HÀNG
+    // LỊCH SỬ ĐƠN HÀNG & YÊU THÍCH
     // ==========================================
+
+    private fun openFavorites() {
+
+        if (isSaving || isNavigating) return
+
+        isNavigating = true
+
+        startActivity(
+            Intent(
+                this,
+                FavoritesActivity::class.java
+            )
+        )
+    }
+
+    private fun listenFavoriteCount() {
+
+        favoriteListener?.remove()
+
+        favoriteListener =
+            FavoriteRepository.listenFavoriteIds(
+
+                context = this,
+
+                onSuccess = { ids ->
+
+                    if (isActivityValid()) {
+
+                        binding.favoritesCountTxt.text =
+                            if (ids.isEmpty()) {
+                                "Chưa có sản phẩm nào"
+                            } else {
+                                "Đã lưu ${ids.size} sản phẩm"
+                            }
+                    }
+                },
+
+                onError = {}
+            )
+    }
 
     private fun showOrderHistory() {
 
@@ -481,6 +529,11 @@ class ProfileActivity : BaseActivity() {
         binding.editProfileBtn.setOnClickListener {
 
             editProfile()
+        }
+
+        binding.favoritesBtn.setOnClickListener {
+
+            openFavorites()
         }
 
         binding.orderHistoryBtn.setOnClickListener {

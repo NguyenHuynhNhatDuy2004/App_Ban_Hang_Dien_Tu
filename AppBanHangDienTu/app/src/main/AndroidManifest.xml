@@ -125,6 +125,11 @@
             android:name=".OrderDetailActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".FavoritesActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

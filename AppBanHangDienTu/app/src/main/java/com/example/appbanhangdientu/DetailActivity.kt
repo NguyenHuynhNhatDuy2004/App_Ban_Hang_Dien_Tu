@@ -6,9 +6,12 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import com.example.appbanhangdientu.data.CartRepository
+import com.example.appbanhangdientu.data.FavoriteRepository
+import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.databinding.ActivityDetailBinding
 import com.example.appbanhangdientu.model.Product
+import com.google.firebase.firestore.ListenerRegistration
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -18,7 +21,15 @@ class DetailActivity : BaseActivity() {
 
     private var currentProduct: Product? = null
 
+    private var productId: Int = -1
+
     private var isProcessing = false
+
+    private var isFavorite = false
+
+    private var isTogglingFavorite = false
+
+    private var favoriteListener: ListenerRegistration? = null
 
     private val formatter =
         NumberFormat.getCurrencyInstance(
@@ -36,7 +47,9 @@ class DetailActivity : BaseActivity() {
 
         setupListeners()
 
-        binding.favBtn.visibility = View.GONE
+        binding.favBtn.visibility = View.VISIBLE
+
+        updateFavoriteIcon()
 
         binding.titleTxt.text = "Đang tải sản phẩm..."
 
@@ -48,7 +61,7 @@ class DetailActivity : BaseActivity() {
 
         updateButtons()
 
-        val productId =
+        productId =
             intent.getIntExtra("PRODUCT_ID", -1)
 
         if (productId <= 0) {
@@ -63,6 +76,20 @@ class DetailActivity : BaseActivity() {
         loadProduct(productId)
     }
 
+    override fun onStart() {
+        super.onStart()
+
+        if (productId > 0 && FirebaseManager.isLoggedIn()) {
+            listenFavoriteState()
+        }
+    }
+
+    override fun onStop() {
+        favoriteListener?.remove()
+        favoriteListener = null
+        super.onStop()
+    }
+
     // ==========================================
     // THIẾT LẬP SỰ KIỆN
     // ==========================================
@@ -74,6 +101,11 @@ class DetailActivity : BaseActivity() {
             if (!isProcessing) {
                 finish()
             }
+        }
+
+        binding.favBtn.setOnClickListener {
+
+            toggleFavorite()
         }
 
         binding.addToCartBtn.setOnClickListener {
@@ -286,6 +318,12 @@ class DetailActivity : BaseActivity() {
 
         binding.buyNowBtn.isEnabled = enabled
 
+        binding.favBtn.isEnabled =
+            currentProduct != null && !isTogglingFavorite
+
+        binding.favBtn.alpha =
+            if (binding.favBtn.isEnabled) 1f else 0.45f
+
         binding.addToCartBtn.text =
             if (isProcessing) {
 
@@ -298,6 +336,114 @@ class DetailActivity : BaseActivity() {
 
         binding.buyNowBtn.text =
             "Mua ngay"
+    }
+
+    private fun listenFavoriteState() {
+
+        favoriteListener?.remove()
+
+        favoriteListener =
+            FavoriteRepository.listenFavoriteIds(
+
+                context = this,
+
+                onSuccess = { ids ->
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        isFavorite = ids.contains(productId)
+
+                        updateFavoriteIcon()
+                    }
+                },
+
+                onError = {}
+            )
+    }
+
+    private fun toggleFavorite() {
+
+        val product = currentProduct ?: return
+
+        if (isTogglingFavorite) return
+
+        if (!FirebaseManager.isLoggedIn()) {
+
+            showMessage("Vui lòng đăng nhập để lưu sản phẩm yêu thích")
+
+            startActivity(Intent(this, LoginActivity::class.java))
+
+            return
+        }
+
+        val wasFavorite = isFavorite
+
+        isTogglingFavorite = true
+
+        isFavorite = !wasFavorite
+
+        updateFavoriteIcon()
+
+        updateButtons()
+
+        FavoriteRepository.toggleFavorite(
+
+            context = this,
+
+            productId = product.id,
+
+            onSuccess = { newFavoriteState ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    isTogglingFavorite = false
+
+                    isFavorite = newFavoriteState
+
+                    updateFavoriteIcon()
+
+                    updateButtons()
+
+                    showMessage(
+                        if (newFavoriteState) {
+                            "Đã thêm ${product.title} vào yêu thích"
+                        } else {
+                            "Đã bỏ ${product.title} khỏi yêu thích"
+                        }
+                    )
+                }
+            },
+
+            onError = { error ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    isTogglingFavorite = false
+
+                    isFavorite = wasFavorite
+
+                    updateFavoriteIcon()
+
+                    updateButtons()
+
+                    showMessage(
+                        error.message
+                            ?: "Không thể cập nhật yêu thích"
+                    )
+                }
+            }
+        )
+    }
+
+    private fun updateFavoriteIcon() {
+
+        binding.favBtn.setImageResource(
+            if (isFavorite) R.drawable.ic_favorite_filled
+            else R.drawable.ic_favorite_border
+        )
+
+        binding.favBtn.contentDescription =
+            if (isFavorite) "Bỏ yêu thích" else "Thêm vào yêu thích"
     }
 
     // ==========================================
