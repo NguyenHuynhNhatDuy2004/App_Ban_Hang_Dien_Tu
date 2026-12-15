@@ -1,6 +1,9 @@
 
 package com.example.appbanhangdientu
 
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
@@ -15,9 +18,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.appbanhangdientu.adapter.CategoryAdapter
 import com.example.appbanhangdientu.adapter.ProductAdapter
 import com.example.appbanhangdientu.buildquest.BuildQuestActivity
+import com.example.appbanhangdientu.data.FavoriteRepository
+import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.databinding.ActivityMainBinding
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.ProductSortOption
 import com.google.firebase.firestore.ListenerRegistration
 import java.text.Normalizer
 import java.util.Locale
@@ -33,10 +39,20 @@ class MainActivity : BaseActivity() {
 
     private var selectedCategory = "Tất cả"
 
+    private var selectedSort = ProductSortOption.DEFAULT
+
     private var categoryAdapter: CategoryAdapter? =
         null
 
+    private lateinit var productAdapter: ProductAdapter
+
+    private var favoriteIds: Set<Int> = emptySet()
+
+    private val busyFavoriteIds = mutableSetOf<Int>()
+
     private var productListener: ListenerRegistration? =
+        null
+    private var favoriteListener: ListenerRegistration? =
         null
     private var notificationListener:
             ListenerRegistration? = null
@@ -63,11 +79,18 @@ class MainActivity : BaseActivity() {
             savedInstanceState?.getString("CATEGORY")
                 ?: "Tất cả"
 
+        selectedSort =
+            savedInstanceState?.getString("SORT")
+                ?.let { runCatching { ProductSortOption.valueOf(it) }.getOrNull() }
+                ?: ProductSortOption.DEFAULT
+
         binding.searchEdt.setText(
             savedInstanceState?.getString("SEARCH") ?: ""
         )
 
         initRecyclerViews()
+
+        updateSortButtons()
 
         initListeners()
 
@@ -79,6 +102,7 @@ class MainActivity : BaseActivity() {
         super.onStart()
 
         loadFirebaseData()
+        listenFavorites()
         listenUnreadNotifications()
     }
 
@@ -88,9 +112,13 @@ class MainActivity : BaseActivity() {
 
         categoryListener?.remove()
 
+        favoriteListener?.remove()
+
         productListener = null
 
         categoryListener = null
+
+        favoriteListener = null
         notificationListener?.remove()
 
         notificationListener = null
@@ -105,6 +133,11 @@ class MainActivity : BaseActivity() {
         outState.putString(
             "CATEGORY",
             selectedCategory
+        )
+
+        outState.putString(
+            "SORT",
+            selectedSort.name
         )
 
         outState.putString(
@@ -131,8 +164,17 @@ class MainActivity : BaseActivity() {
         binding.productView.layoutManager =
             GridLayoutManager(this, 2)
 
+        productAdapter = ProductAdapter(
+            items = emptyList(),
+            favoriteIds = favoriteIds,
+            busyFavoriteIds = busyFavoriteIds,
+            onFavoriteClick = { product ->
+                toggleFavorite(product)
+            }
+        )
+
         binding.productView.adapter =
-            ProductAdapter(emptyList())
+            productAdapter
 
         binding.productView.isNestedScrollingEnabled =
             false
@@ -310,38 +352,40 @@ class MainActivity : BaseActivity() {
         }
 
         val filteredList =
-            allProducts.filter { product ->
+            ProductRepository.sortProducts(
+                allProducts.filter { product ->
 
-                val matchCategory =
-                    selectedCategory == "Tất cả" ||
-                            product.category.equals(
-                                selectedCategory,
-                                ignoreCase = true
-                            )
+                    val matchCategory =
+                        selectedCategory == "Tất cả" ||
+                                product.category.equals(
+                                    selectedCategory,
+                                    ignoreCase = true
+                                )
 
-                val searchableText =
-                    normalizeText(
-                        product.title + " " +
-                                product.category + " " +
-                                product.description + " " +
-                                product.specifications.values
-                                    .joinToString(" ")
-                    )
+                    val searchableText =
+                        normalizeText(
+                            product.title + " " +
+                                    product.category + " " +
+                                    product.description + " " +
+                                    product.specifications.values
+                                        .joinToString(" ")
+                        )
 
-                val matchSearch =
-                    query.split(Regex("\\s+"))
-                        .all { word ->
-                            searchableText.contains(word)
-                        }
+                    val matchSearch =
+                        query.split(Regex("\\s+"))
+                            .all { word ->
+                                searchableText.contains(word)
+                            }
 
-                matchCategory && matchSearch
-            }
+                    matchCategory && matchSearch
+                },
+                selectedSort
+            )
 
         binding.productCountTxt.text =
             "${filteredList.size} sản phẩm"
 
-        binding.productView.adapter =
-            ProductAdapter(filteredList)
+        productAdapter.updateProducts(filteredList)
 
         binding.productView.visibility =
             if (filteredList.isEmpty()) {
@@ -379,8 +423,12 @@ class MainActivity : BaseActivity() {
 
         selectedCategory = "Tất cả"
 
+        selectedSort = ProductSortOption.DEFAULT
+
         categoryAdapter
             ?.setSelectedCategory("Tất cả")
+
+        updateSortButtons()
 
         binding.categoryView.scrollToPosition(0)
 
@@ -444,6 +492,18 @@ class MainActivity : BaseActivity() {
             binding.searchEdt.setText("")
         }
 
+        binding.sortDefaultBtn.setOnClickListener {
+            selectSort(ProductSortOption.DEFAULT)
+        }
+
+        binding.sortPriceAscBtn.setOnClickListener {
+            selectSort(ProductSortOption.PRICE_ASC)
+        }
+
+        binding.sortPriceDescBtn.setOnClickListener {
+            selectSort(ProductSortOption.PRICE_DESC)
+        }
+
         binding.resetFilterBtn.setOnClickListener {
 
             if (loadError != null) {
@@ -453,6 +513,32 @@ class MainActivity : BaseActivity() {
             } else {
 
                 resetFilters()
+            }
+        }
+    }
+
+    private fun selectSort(option: ProductSortOption) {
+        if (selectedSort == option) return
+        selectedSort = option
+        updateSortButtons()
+        filterProducts()
+    }
+
+    private fun updateSortButtons() {
+        val density = resources.displayMetrics.density
+        val buttons = listOf(
+            binding.sortDefaultBtn to ProductSortOption.DEFAULT,
+            binding.sortPriceAscBtn to ProductSortOption.PRICE_ASC,
+            binding.sortPriceDescBtn to ProductSortOption.PRICE_DESC
+        )
+        for ((button, option) in buttons) {
+            val selected = option == selectedSort
+            button.isSelected = selected
+            button.setTextColor(Color.parseColor(if (selected) "#FFFFFF" else "#625DE8"))
+            button.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            button.background = GradientDrawable().apply {
+                cornerRadius = 18f * density
+                setColor(Color.parseColor(if (selected) "#625DE8" else "#EDEBFC"))
             }
         }
     }
@@ -600,5 +686,129 @@ class MainActivity : BaseActivity() {
 
         binding.bellBtn.contentDescription =
             "Thông báo, $count chưa đọc"
+    }
+
+    // ==========================================
+    // YÊU THÍCH
+    // ==========================================
+
+    private fun listenFavorites() {
+
+        favoriteListener?.remove()
+
+        favoriteListener =
+            FavoriteRepository.listenFavoriteIds(
+
+                context = this,
+
+                onSuccess = { ids ->
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        favoriteIds = ids
+
+                        productAdapter.updateFavoriteState(
+                            newFavoriteIds = favoriteIds,
+                            newBusyIds = busyFavoriteIds.toSet()
+                        )
+                    }
+                },
+
+                onError = {
+                    // Không làm gián đoạn màn hình chính nếu người dùng chưa có quyền đọc favorites
+                }
+            )
+    }
+
+    private fun toggleFavorite(product: Product) {
+
+        if (!FirebaseManager.isLoggedIn()) {
+
+            showMessage("Vui lòng đăng nhập để lưu sản phẩm yêu thích")
+
+            startActivity(Intent(this, LoginActivity::class.java))
+
+            return
+        }
+
+        if (busyFavoriteIds.contains(product.id)) return
+
+        val wasFavorite = favoriteIds.contains(product.id)
+
+        val optimisticIds =
+            if (wasFavorite) {
+                favoriteIds - product.id
+            } else {
+                favoriteIds + product.id
+            }
+
+        busyFavoriteIds.add(product.id)
+
+        favoriteIds = optimisticIds
+
+        productAdapter.updateFavoriteState(
+            newFavoriteIds = favoriteIds,
+            newBusyIds = busyFavoriteIds.toSet()
+        )
+
+        FavoriteRepository.toggleFavorite(
+
+            context = this,
+
+            productId = product.id,
+
+            onSuccess = { isFavorite ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    busyFavoriteIds.remove(product.id)
+
+                    favoriteIds =
+                        if (isFavorite) {
+                            favoriteIds + product.id
+                        } else {
+                            favoriteIds - product.id
+                        }
+
+                    productAdapter.updateFavoriteState(
+                        newFavoriteIds = favoriteIds,
+                        newBusyIds = busyFavoriteIds.toSet()
+                    )
+
+                    showMessage(
+                        if (isFavorite) {
+                            "Đã thêm ${product.title} vào yêu thích"
+                        } else {
+                            "Đã bỏ ${product.title} khỏi yêu thích"
+                        }
+                    )
+                }
+            },
+
+            onError = { error ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    busyFavoriteIds.remove(product.id)
+
+                    favoriteIds =
+                        if (wasFavorite) {
+                            favoriteIds + product.id
+                        } else {
+                            favoriteIds - product.id
+                        }
+
+                    productAdapter.updateFavoriteState(
+                        newFavoriteIds = favoriteIds,
+                        newBusyIds = busyFavoriteIds.toSet()
+                    )
+
+                    showMessage(
+                        error.message
+                            ?: "Không thể cập nhật yêu thích"
+                    )
+                }
+            }
+        )
     }
 }

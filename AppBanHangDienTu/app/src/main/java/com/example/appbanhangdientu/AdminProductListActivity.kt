@@ -111,6 +111,22 @@ class AdminProductListActivity : AdminBaseActivity() {
             onStatusClick = { product ->
 
                 confirmStatusChange(product)
+            },
+
+            onReviewsClick = { product ->
+
+                val intent = android.content.Intent(
+                    this,
+                    ReviewsActivity::class.java
+                )
+
+                intent.putExtra(ReviewsActivity.EXTRA_PRODUCT_ID, product.id)
+
+                intent.putExtra(ReviewsActivity.EXTRA_PRODUCT_TITLE, product.title)
+
+                intent.putExtra(ReviewsActivity.EXTRA_ADMIN_MODE, true)
+
+                startActivity(intent)
             }
         )
 

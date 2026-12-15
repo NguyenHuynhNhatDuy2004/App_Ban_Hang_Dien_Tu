@@ -7,8 +7,10 @@ import android.view.View
 import android.widget.TextView
 import com.example.appbanhangdientu.data.CustomerOrderRepository
 import com.example.appbanhangdientu.data.FirebaseManager
+import com.example.appbanhangdientu.data.ReviewRepository
 import com.example.appbanhangdientu.databinding.ActivityOrderDetailBinding
 import com.example.appbanhangdientu.model.CustomerOrder
+import com.example.appbanhangdientu.review.ReviewEditor
 import com.google.firebase.firestore.ListenerRegistration
 import java.text.NumberFormat
 import java.util.Locale
@@ -22,6 +24,8 @@ class OrderDetailActivity : BaseActivity() {
             ListenerRegistration? = null
 
     private var orderId = ""
+
+    private lateinit var reviewEditor: ReviewEditor
 
     private val formatter =
         NumberFormat.getCurrencyInstance(
@@ -50,6 +54,8 @@ class OrderDetailActivity : BaseActivity() {
 
         orderId =
             intent.getStringExtra("ORDER_ID") ?: ""
+
+        reviewEditor = ReviewEditor(this)
 
         binding.backBtn.setOnClickListener {
             finish()
@@ -92,6 +98,15 @@ class OrderDetailActivity : BaseActivity() {
         orderListener = null
 
         super.onStop()
+    }
+
+    override fun onDestroy() {
+
+        if (::reviewEditor.isInitialized) {
+            reviewEditor.dismiss()
+        }
+
+        super.onDestroy()
     }
 
     private fun loadOrderDetail() {
@@ -269,6 +284,39 @@ class OrderDetailActivity : BaseActivity() {
             binding.productContainer.addView(title)
 
             binding.productContainer.addView(description)
+
+            if (order.status == ReviewRepository.COMPLETED_STATUS &&
+                item.productId > 0
+            ) {
+
+                val reviewBtn =
+                    androidx.appcompat.widget.AppCompatButton(this).apply {
+
+                        text = "⭐ Đánh giá sản phẩm"
+
+                        isAllCaps = false
+
+                        textSize = 14f
+
+                        setTextColor(Color.parseColor("#625DE8"))
+
+                        setBackgroundResource(R.drawable.bg_category_chip)
+
+                        layoutParams =
+                            android.widget.LinearLayout.LayoutParams(
+                                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                dp(44)
+                            ).apply {
+                                bottomMargin = dp(14)
+                            }
+
+                        setOnClickListener {
+                            reviewEditor.open(item.productId, item.title)
+                        }
+                    }
+
+                binding.productContainer.addView(reviewBtn)
+            }
 
             val divider = View(this).apply {
 

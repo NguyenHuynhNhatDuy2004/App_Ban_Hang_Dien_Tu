@@ -13,7 +13,9 @@ class AdminProductAdapter(
 
     private val onEditClick: (AdminProduct) -> Unit,
 
-    private val onStatusClick: (AdminProduct) -> Unit
+    private val onStatusClick: (AdminProduct) -> Unit,
+
+    private val onReviewsClick: (AdminProduct) -> Unit = {}
 
 ) : RecyclerView.Adapter<AdminProductAdapter.ViewHolder>() {
 
@@ -125,6 +127,11 @@ class AdminProductAdapter(
             deleteBtn.setOnClickListener {
 
                 onStatusClick(product)
+            }
+
+            reviewsBtn.setOnClickListener {
+
+                onReviewsClick(product)
             }
         }
     }

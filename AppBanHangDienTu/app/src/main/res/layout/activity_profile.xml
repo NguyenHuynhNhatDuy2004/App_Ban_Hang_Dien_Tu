@@ -239,18 +239,45 @@
                         android:textColor="#212121"
                         android:textSize="15sp" />
 
-                    <androidx.appcompat.widget.AppCompatButton
-                        android:id="@+id/editProfileBtn"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="50dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="18dp"
-                        android:background="@drawable/bg_category_chip"
-                        android:text="Chỉnh sửa thông tin"
-                        android:textAllCaps="false"
-                        android:textColor="#625DE8"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:enabled="false" />
+                        android:orientation="horizontal">
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/editProfileBtn"
+                            android:layout_width="0dp"
+                            android:layout_height="50dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_category_chip"
+                            android:enabled="false"
+                            android:gravity="center"
+                            android:paddingHorizontal="8dp"
+                            android:text="Chỉnh sửa thông tin"
+                            android:textAllCaps="false"
+                            android:textColor="#625DE8"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/changePasswordBtn"
+                            android:layout_width="0dp"
+                            android:layout_height="50dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_category_chip"
+                            android:enabled="false"
+                            android:gravity="center"
+                            android:paddingHorizontal="8dp"
+                            android:text="Đổi mật khẩu"
+                            android:textAllCaps="false"
+                            android:textColor="#625DE8"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
@@ -279,6 +306,64 @@
                     android:layout_height="wrap_content"
                     android:background="#FFFFFF"
                     android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/favoritesBtn"
+                        android:layout_width="match_parent"
+                        android:layout_height="76dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <ImageView
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:src="@drawable/ic_favorite_filled"
+                            android:contentDescription="Sản phẩm yêu thích" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Sản phẩm yêu thích"
+                                android:textColor="#212121"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/favoritesCountTxt"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="Các sản phẩm bạn đã thả tim"
+                                android:textColor="#757575"
+                                android:textSize="12sp" />
+
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="›"
+                            android:textColor="#757575"
+                            android:textSize="26sp" />
+
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginHorizontal="16dp"
+                        android:background="#EEEEEE" />
 
                     <LinearLayout
                         android:id="@+id/orderHistoryBtn"

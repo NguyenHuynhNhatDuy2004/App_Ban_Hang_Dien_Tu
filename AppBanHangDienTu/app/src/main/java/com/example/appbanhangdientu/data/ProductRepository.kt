@@ -3,11 +3,25 @@ package com.example.appbanhangdientu.data
 import android.content.Context
 import com.example.appbanhangdientu.R
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.ProductSortOption
 import com.example.appbanhangdientu.model.Category
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.ListenerRegistration
 
 object ProductRepository {
+
+    fun sortProducts(
+        products: List<Product>,
+        sortOption: ProductSortOption
+    ): List<Product> {
+        return when (sortOption) {
+            ProductSortOption.DEFAULT -> products.sortedBy { it.id }
+            ProductSortOption.PRICE_ASC ->
+                products.sortedWith(compareBy<Product> { it.price }.thenBy { it.id })
+            ProductSortOption.PRICE_DESC ->
+                products.sortedWith(compareByDescending<Product> { it.price }.thenBy { it.id })
+        }
+    }
 
     private fun mapProduct(
         context: Context,
@@ -30,6 +44,12 @@ object ProductRepository {
                     it.key.toString() to it.value.toString()
                 } ?: emptyMap()
 
+        // Chỉ tính đánh giá thật: sản phẩm chưa có ratingTotal (số sao nhập sẵn) coi như chưa có đánh giá
+        val ratingStats = ReviewRepository.readRatingStats(
+            document.getLong("ratingTotal"),
+            document.getLong("reviewCount")
+        )
+
         return Product(
             id = document.getLong("id")?.toInt()
                 ?: document.id.toIntOrNull() ?: 0,
@@ -44,10 +64,10 @@ object ProductRepository {
             oldPrice = document.getDouble("oldPrice"),
 
             rating =
-                document.getDouble("rating")?.toFloat() ?: 0f,
+                ratingStats.average.toFloat(),
 
             reviewCount =
-                document.getLong("reviewCount")?.toInt() ?: 0,
+                ratingStats.reviewCount.toInt(),
 
             imageResId = if (imageId != 0) {
                 imageId

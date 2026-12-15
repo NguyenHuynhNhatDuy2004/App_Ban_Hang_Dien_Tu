@@ -90,12 +90,16 @@ object BuildQuestRepository {
                                 document.getDouble("oldPrice"),
 
                             rating =
-                                document.getDouble("rating")
-                                    ?.toFloat() ?: 0f,
+                                ReviewRepository.readRatingStats(
+                                    document.getLong("ratingTotal"),
+                                    document.getLong("reviewCount")
+                                ).average.toFloat(),
 
                             reviewCount =
-                                document.getLong("reviewCount")
-                                    ?.toInt() ?: 0,
+                                ReviewRepository.readRatingStats(
+                                    document.getLong("ratingTotal"),
+                                    document.getLong("reviewCount")
+                                ).reviewCount.toInt(),
 
                             imageResId = if (imageId != 0) {
                                 imageId

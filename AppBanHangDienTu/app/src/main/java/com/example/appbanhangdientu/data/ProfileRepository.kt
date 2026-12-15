@@ -2,6 +2,7 @@
 package com.example.appbanhangdientu.data
 
 import com.example.appbanhangdientu.model.UserProfile
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.firestore.ListenerRegistration
 
 object ProfileRepository {
@@ -174,6 +175,62 @@ object ProfileRepository {
             }
             .addOnFailureListener { error ->
 
+                onError(error)
+            }
+    }
+
+    const val MIN_PASSWORD_LENGTH = 8
+
+    fun validatePasswordChange(
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String
+    ): String? {
+        if (currentPassword.isBlank()) return "Vui lòng nhập mật khẩu hiện tại"
+        if (newPassword.isBlank()) return "Vui lòng nhập mật khẩu mới"
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+            return "Mật khẩu mới phải có ít nhất $MIN_PASSWORD_LENGTH ký tự"
+        }
+        if (newPassword == currentPassword) {
+            return "Mật khẩu mới phải khác mật khẩu hiện tại"
+        }
+        if (confirmPassword != newPassword) {
+            return "Mật khẩu xác nhận không khớp"
+        }
+        return null
+    }
+
+    fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        onSuccess: () -> Unit,
+        onError: (Exception) -> Unit
+    ) {
+        val user = FirebaseManager.currentUser
+        if (user == null) {
+            onError(IllegalStateException("Vui lòng đăng nhập"))
+            return
+        }
+
+        validatePasswordChange(currentPassword, newPassword, newPassword)?.let { message ->
+            onError(IllegalArgumentException(message))
+            return
+        }
+
+        val email = user.email?.takeIf { it.isNotBlank() }
+        if (email == null) {
+            onError(IllegalStateException("Tài khoản không có email để xác thực mật khẩu"))
+            return
+        }
+
+        val credential = EmailAuthProvider.getCredential(email, currentPassword)
+        user.reauthenticate(credential)
+            .addOnSuccessListener {
+                user.updatePassword(newPassword)
+                    .addOnSuccessListener { onSuccess() }
+                    .addOnFailureListener { error -> onError(error) }
+            }
+            .addOnFailureListener { error ->
                 onError(error)
             }
     }
