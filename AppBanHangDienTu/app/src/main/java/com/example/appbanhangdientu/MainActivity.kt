@@ -43,6 +43,10 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, AiAdvisorActivity::class.java))
         }
 
+        binding.btnCompareCard.setOnClickListener {
+            startActivity(Intent(this, ProductCompareActivity::class.java))
+        }
+
         binding.cartBtn.setOnClickListener {
             startActivity(Intent(this, CartActivity::class.java))
         }

@@ -23,7 +23,7 @@ class ProfileActivity : BaseActivity() {
         }
 
         binding.orderHistoryBtn.setOnClickListener {
-            Toast.makeText(this, "Chức năng xem lịch sử đơn hàng", Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, OrderHistoryActivity::class.java))
         }
 
         binding.adminDashboardBtn.setOnClickListener {
