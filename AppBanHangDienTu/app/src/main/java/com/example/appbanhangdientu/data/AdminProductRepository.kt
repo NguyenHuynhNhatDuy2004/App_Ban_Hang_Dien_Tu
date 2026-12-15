@@ -248,6 +248,8 @@ object AdminProductRepository {
 
             data["reviewCount"] = 0
 
+            data["ratingTotal"] = 0
+
             data["active"] = true
 
             data["createdAt"] =

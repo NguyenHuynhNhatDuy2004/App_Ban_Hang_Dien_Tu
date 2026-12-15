@@ -77,6 +77,15 @@
         android:orientation="horizontal">
 
         <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/reviewsBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:background="@android:color/transparent"
+            android:text="Đánh giá"
+            android:textAllCaps="false"
+            android:textColor="#D97706" />
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/editBtn"
             android:layout_width="wrap_content"
             android:layout_height="48dp"

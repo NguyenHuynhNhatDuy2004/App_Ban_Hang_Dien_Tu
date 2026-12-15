@@ -8,6 +8,7 @@ import com.example.appbanhangdientu.DetailActivity
 import com.example.appbanhangdientu.R
 import com.example.appbanhangdientu.databinding.ViewholderProductBinding
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.review.ReviewUi
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -42,7 +43,12 @@ class ProductAdapter(
 
         holder.binding.pic.setImageResource(item.imageResId)
         holder.binding.titleTxt.text = item.title
-        holder.binding.scoreTxt.text = item.rating.toString()
+        if (item.reviewCount > 0) {
+            holder.binding.ratingBadge.visibility = android.view.View.VISIBLE
+            holder.binding.scoreTxt.text = ReviewUi.formatAverage(item.rating.toDouble())
+        } else {
+            holder.binding.ratingBadge.visibility = android.view.View.GONE
+        }
         holder.binding.priceTxt.text = formatter.format(item.price)
 
         holder.binding.favBtn.setImageResource(

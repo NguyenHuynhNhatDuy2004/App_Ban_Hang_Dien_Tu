@@ -9,8 +9,13 @@ import com.example.appbanhangdientu.data.CartRepository
 import com.example.appbanhangdientu.data.FavoriteRepository
 import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProductRepository
+import com.example.appbanhangdientu.data.ReviewRepository
 import com.example.appbanhangdientu.databinding.ActivityDetailBinding
+import com.example.appbanhangdientu.databinding.ViewholderReviewBinding
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.ProductReview
+import com.example.appbanhangdientu.review.ReviewEditor
+import com.example.appbanhangdientu.review.ReviewUi
 import com.google.firebase.firestore.ListenerRegistration
 import java.text.NumberFormat
 import java.util.Locale
@@ -31,6 +36,12 @@ class DetailActivity : BaseActivity() {
 
     private var favoriteListener: ListenerRegistration? = null
 
+    private var reviewListener: ListenerRegistration? = null
+
+    private var reviews: List<ProductReview> = emptyList()
+
+    private lateinit var reviewEditor: ReviewEditor
+
     private val formatter =
         NumberFormat.getCurrencyInstance(
             Locale("vi", "VN")
@@ -47,6 +58,8 @@ class DetailActivity : BaseActivity() {
 
         setupListeners()
 
+        reviewEditor = ReviewEditor(this)
+
         binding.favBtn.visibility = View.VISIBLE
 
         updateFavoriteIcon()
@@ -56,6 +69,8 @@ class DetailActivity : BaseActivity() {
         binding.priceTxt.text = ""
 
         binding.ratingTxt.text = ""
+
+        binding.ratingBadge.visibility = View.GONE
 
         binding.descTxt.text = ""
 
@@ -82,12 +97,25 @@ class DetailActivity : BaseActivity() {
         if (productId > 0 && FirebaseManager.isLoggedIn()) {
             listenFavoriteState()
         }
+
+        if (productId > 0) {
+            listenReviews()
+        }
     }
 
     override fun onStop() {
         favoriteListener?.remove()
         favoriteListener = null
+        reviewListener?.remove()
+        reviewListener = null
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (::reviewEditor.isInitialized) {
+            reviewEditor.dismiss()
+        }
+        super.onDestroy()
     }
 
     // ==========================================
@@ -116,6 +144,23 @@ class DetailActivity : BaseActivity() {
         binding.buyNowBtn.setOnClickListener {
 
             addProductToCart(true)
+        }
+
+        binding.writeReviewBtn.setOnClickListener {
+
+            val product = currentProduct ?: return@setOnClickListener
+
+            reviewEditor.open(product.id, product.title)
+        }
+
+        binding.viewAllReviewsBtn.setOnClickListener {
+
+            val product = currentProduct ?: return@setOnClickListener
+
+            val intent = Intent(this, ReviewsActivity::class.java)
+            intent.putExtra(ReviewsActivity.EXTRA_PRODUCT_ID, product.id)
+            intent.putExtra(ReviewsActivity.EXTRA_PRODUCT_TITLE, product.title)
+            startActivity(intent)
         }
     }
 
@@ -187,16 +232,9 @@ class DetailActivity : BaseActivity() {
         binding.priceTxt.text =
             formatter.format(product.price)
 
-        binding.ratingTxt.text =
-            if (product.reviewCount > 0) {
-
-                "${product.rating} / 5 " +
-                        "(${product.reviewCount} đánh giá)"
-
-            } else {
-
-                "Chưa có đánh giá"
-            }
+        if (reviews.isEmpty()) {
+            updateRatingBadge(product.rating.toDouble(), product.reviewCount)
+        }
 
         binding.descTxt.text = buildString {
 
@@ -545,5 +583,145 @@ class DetailActivity : BaseActivity() {
             message,
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    // ==========================================
+    // ĐÁNH GIÁ SẢN PHẨM
+    // ==========================================
+
+    private fun listenReviews() {
+
+        reviewListener?.remove()
+
+        binding.reviewProgressBar.visibility = View.VISIBLE
+
+        reviewListener =
+            ReviewRepository.listenReviews(
+
+                productId = productId,
+
+                onSuccess = { items ->
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        reviews = items
+
+                        binding.reviewProgressBar.visibility = View.GONE
+
+                        displayReviews()
+                    }
+                },
+
+                onError = { error ->
+
+                    if (!isFinishing && !isDestroyed) {
+
+                        binding.reviewProgressBar.visibility = View.GONE
+
+                        binding.reviewSummaryLayout.visibility = View.GONE
+
+                        binding.reviewPreviewContainer.removeAllViews()
+
+                        binding.viewAllReviewsBtn.visibility = View.GONE
+
+                        binding.emptyReviewTxt.visibility = View.VISIBLE
+
+                        binding.emptyReviewTxt.text =
+                            ReviewRepository.friendlyErrorMessage(
+                                error,
+                                "Không thể tải đánh giá"
+                            )
+                    }
+                }
+            )
+    }
+
+    private fun displayReviews() {
+
+        val summary = ReviewRepository.computeSummary(reviews)
+
+        val myUid = FirebaseManager.currentUserId
+
+        val hasMyReview = myUid != null && reviews.any { it.userId == myUid }
+
+        updateRatingBadge(summary.average, summary.count)
+
+        binding.writeReviewBtn.text =
+            if (hasMyReview) "Sửa đánh giá của bạn" else "Viết đánh giá"
+
+        if (summary.count == 0) {
+
+            binding.reviewCountHeaderTxt.text = ""
+
+            binding.reviewSummaryLayout.visibility = View.GONE
+
+            binding.emptyReviewTxt.visibility = View.VISIBLE
+
+            binding.emptyReviewTxt.text =
+                "Chưa có đánh giá nào cho sản phẩm này.\n" +
+                        "Hãy là người đầu tiên sau khi mua hàng!"
+
+            binding.reviewPreviewContainer.removeAllViews()
+
+            binding.viewAllReviewsBtn.visibility = View.GONE
+
+            return
+        }
+
+        binding.reviewCountHeaderTxt.text = "${summary.count} đánh giá"
+
+        binding.emptyReviewTxt.visibility = View.GONE
+
+        binding.reviewSummaryLayout.visibility = View.VISIBLE
+
+        binding.averageRatingTxt.text = ReviewUi.formatAverage(summary.average)
+
+        binding.averageRatingBar.rating = summary.average.toFloat()
+
+        binding.totalReviewsTxt.text = "${summary.count} đánh giá"
+
+        ReviewUi.bindDistribution(binding.distributionContainer, summary)
+
+        binding.reviewPreviewContainer.removeAllViews()
+
+        reviews.take(3).forEach { review ->
+
+            val itemBinding = ViewholderReviewBinding.inflate(
+                layoutInflater,
+                binding.reviewPreviewContainer,
+                false
+            )
+
+            ReviewUi.bindReview(
+                binding = itemBinding,
+                review = review,
+                isMine = review.userId == myUid,
+                showDelete = false
+            )
+
+            binding.reviewPreviewContainer.addView(itemBinding.root)
+        }
+
+        binding.viewAllReviewsBtn.visibility = View.VISIBLE
+
+        binding.viewAllReviewsBtn.text =
+            "Xem tất cả ${summary.count} đánh giá"
+    }
+
+    private fun updateRatingBadge(average: Double, count: Int) {
+
+        if (count <= 0) {
+
+            binding.ratingBadge.visibility = View.GONE
+
+            binding.ratingTxt.text = ""
+
+            return
+        }
+
+        binding.ratingBadge.visibility = View.VISIBLE
+
+        binding.ratingTxt.text =
+            "${ReviewUi.formatAverage(average)} ($count đánh giá)"
     }
 }

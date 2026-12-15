@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.example.appbanhangdientu.databinding.ViewholderFavoriteBinding
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.review.ReviewUi
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -41,10 +42,12 @@ class FavoriteAdapter(
         binding.pic.setImageResource(product.imageResId)
         binding.titleTxt.text = product.title
         binding.categoryTxt.text = product.category.ifBlank { "Sản phẩm" }
-        binding.ratingTxt.text = if (product.reviewCount > 0) {
-            "${product.rating} (${product.reviewCount})"
+        if (product.reviewCount > 0) {
+            binding.ratingRow.visibility = android.view.View.VISIBLE
+            binding.ratingTxt.text =
+                "${ReviewUi.formatAverage(product.rating.toDouble())} (${product.reviewCount} đánh giá)"
         } else {
-            "${product.rating}"
+            binding.ratingRow.visibility = android.view.View.GONE
         }
         binding.priceTxt.text = formatter.format(product.price)
 

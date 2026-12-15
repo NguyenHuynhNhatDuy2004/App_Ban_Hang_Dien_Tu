@@ -30,6 +30,12 @@ object ProductRepository {
                     it.key.toString() to it.value.toString()
                 } ?: emptyMap()
 
+        // Chỉ tính đánh giá thật: sản phẩm chưa có ratingTotal (số sao nhập sẵn) coi như chưa có đánh giá
+        val ratingStats = ReviewRepository.readRatingStats(
+            document.getLong("ratingTotal"),
+            document.getLong("reviewCount")
+        )
+
         return Product(
             id = document.getLong("id")?.toInt()
                 ?: document.id.toIntOrNull() ?: 0,
@@ -44,10 +50,10 @@ object ProductRepository {
             oldPrice = document.getDouble("oldPrice"),
 
             rating =
-                document.getDouble("rating")?.toFloat() ?: 0f,
+                ratingStats.average.toFloat(),
 
             reviewCount =
-                document.getLong("reviewCount")?.toInt() ?: 0,
+                ratingStats.reviewCount.toInt(),
 
             imageResId = if (imageId != 0) {
                 imageId

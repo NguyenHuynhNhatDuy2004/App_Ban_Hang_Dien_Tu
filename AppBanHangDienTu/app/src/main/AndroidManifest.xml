@@ -130,6 +130,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ReviewsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>
