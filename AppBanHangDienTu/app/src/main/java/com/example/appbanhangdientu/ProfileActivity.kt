@@ -2,13 +2,17 @@ package com.example.appbanhangdientu
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.View
+import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.example.appbanhangdientu.data.FavoriteRepository
 import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProfileRepository
 import com.example.appbanhangdientu.databinding.ActivityProfileBinding
+import com.example.appbanhangdientu.databinding.DialogChangePasswordBinding
 import com.example.appbanhangdientu.databinding.DialogEditProfileBinding
 import com.example.appbanhangdientu.model.UserProfile
 import com.google.firebase.firestore.ListenerRegistration
@@ -34,6 +38,8 @@ class ProfileActivity : BaseActivity() {
 
     private var editDialog: AlertDialog? = null
 
+    private var passwordDialog: AlertDialog? = null
+
     private val formatter =
         NumberFormat.getCurrencyInstance(
             Locale("vi", "VN")
@@ -58,7 +64,7 @@ class ProfileActivity : BaseActivity() {
         binding.profileEmailTxt.text =
             FirebaseManager.currentUser?.email ?: ""
 
-        binding.editProfileBtn.isEnabled = false
+        setProfileActionsEnabled(false)
 
         setupListeners()
 
@@ -104,6 +110,10 @@ class ProfileActivity : BaseActivity() {
 
         editDialog = null
 
+        passwordDialog?.dismiss()
+
+        passwordDialog = null
+
         super.onDestroy()
     }
 
@@ -124,8 +134,7 @@ class ProfileActivity : BaseActivity() {
         binding.retryBtn.visibility =
             View.GONE
 
-        binding.editProfileBtn.isEnabled =
-            false
+        setProfileActionsEnabled(false)
 
         profileListener =
             ProfileRepository.listenProfile(
@@ -157,8 +166,7 @@ class ProfileActivity : BaseActivity() {
                             binding.retryBtn.visibility =
                                 View.GONE
 
-                            binding.editProfileBtn.isEnabled =
-                                !isSaving
+                            setProfileActionsEnabled(!isSaving)
                         }
                     }
                 },
@@ -180,8 +188,7 @@ class ProfileActivity : BaseActivity() {
                         binding.retryBtn.visibility =
                             View.VISIBLE
 
-                        binding.editProfileBtn.isEnabled =
-                            false
+                        setProfileActionsEnabled(false)
                     }
                 }
             )
@@ -236,6 +243,11 @@ class ProfileActivity : BaseActivity() {
             avatarLetter
     }
 
+    private fun setProfileActionsEnabled(enabled: Boolean) {
+        binding.editProfileBtn.isEnabled = enabled
+        binding.changePasswordBtn.isEnabled = enabled
+    }
+
     // ==========================================
     // CHỈNH SỬA HỒ SƠ
     // ==========================================
@@ -243,7 +255,8 @@ class ProfileActivity : BaseActivity() {
     private fun editProfile() {
 
         if (isSaving ||
-            editDialog?.isShowing == true
+            editDialog?.isShowing == true ||
+            passwordDialog?.isShowing == true
         ) return
 
         val profile = currentProfile ?: return
@@ -335,9 +348,7 @@ class ProfileActivity : BaseActivity() {
                 if (saving) View.VISIBLE
                 else View.GONE
 
-            binding.editProfileBtn.isEnabled =
-                !saving &&
-                        currentProfile != null
+            setProfileActionsEnabled(!saving && currentProfile != null)
         }
 
         saveButton.setOnClickListener {
@@ -452,6 +463,127 @@ class ProfileActivity : BaseActivity() {
     }
 
     // ==========================================
+    // ĐỔI MẬT KHẨU
+    // ==========================================
+
+    private fun changePassword() {
+        if (isSaving ||
+            editDialog?.isShowing == true ||
+            passwordDialog?.isShowing == true
+        ) return
+
+        val dialogBinding = DialogChangePasswordBinding.inflate(layoutInflater)
+        val passwordInputs = listOf(
+            dialogBinding.currentPasswordEdt,
+            dialogBinding.newPasswordEdt,
+            dialogBinding.confirmPasswordEdt
+        )
+
+        dialogBinding.showPasswordCb.setOnCheckedChangeListener { _, isChecked ->
+            val method = if (isChecked) {
+                HideReturnsTransformationMethod.getInstance()
+            } else {
+                PasswordTransformationMethod.getInstance()
+            }
+            passwordInputs.forEach { editText ->
+                val cursor = editText.selectionEnd.coerceAtLeast(0)
+                editText.transformationMethod = method
+                editText.setSelection(cursor.coerceAtMost(editText.text?.length ?: 0))
+            }
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Đổi mật khẩu")
+            .setView(dialogBinding.root)
+            .setPositiveButton("Lưu", null)
+            .setNegativeButton("Hủy", null)
+            .create()
+
+        passwordDialog = dialog
+        dialog.setOnDismissListener { passwordDialog = null }
+        dialog.show()
+
+        val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val cancelButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+
+        fun setSaving(saving: Boolean) {
+            isSaving = saving
+            saveButton.isEnabled = !saving
+            cancelButton.isEnabled = !saving
+            saveButton.text = if (saving) "Đang lưu..." else "Lưu"
+            dialog.setCancelable(!saving)
+            dialog.setCanceledOnTouchOutside(!saving)
+            passwordInputs.forEach { it.isEnabled = !saving }
+            dialogBinding.showPasswordCb.isEnabled = !saving
+            dialogBinding.saveProgressBar.visibility = if (saving) View.VISIBLE else View.GONE
+            setProfileActionsEnabled(!saving && currentProfile != null)
+        }
+
+        saveButton.setOnClickListener {
+            if (isSaving) return@setOnClickListener
+
+            val currentPassword = dialogBinding.currentPasswordEdt.text.toString()
+            val newPassword = dialogBinding.newPasswordEdt.text.toString()
+            val confirmPassword = dialogBinding.confirmPasswordEdt.text.toString()
+
+            passwordInputs.forEach { it.error = null }
+
+            val validationError = ProfileRepository.validatePasswordChange(
+                currentPassword = currentPassword,
+                newPassword = newPassword,
+                confirmPassword = confirmPassword
+            )
+            if (validationError != null) {
+                showPasswordValidationError(
+                    dialogBinding = dialogBinding,
+                    currentPassword = currentPassword,
+                    newPassword = newPassword,
+                    message = validationError
+                )
+                return@setOnClickListener
+            }
+
+            setSaving(true)
+
+            ProfileRepository.changePassword(
+                currentPassword = currentPassword,
+                newPassword = newPassword,
+                onSuccess = {
+                    if (isActivityValid()) {
+                        setSaving(false)
+                        dialog.dismiss()
+                        showMessage("Đổi mật khẩu thành công. Vui lòng đăng nhập lại")
+                        logout()
+                    }
+                },
+                onError = { error ->
+                    if (isActivityValid()) {
+                        setSaving(false)
+                        showMessage(error.message ?: "Không thể đổi mật khẩu")
+                    }
+                }
+            )
+        }
+    }
+
+    private fun showPasswordValidationError(
+        dialogBinding: DialogChangePasswordBinding,
+        currentPassword: String,
+        newPassword: String,
+        message: String
+    ) {
+        val target: EditText = when {
+            currentPassword.isBlank() -> dialogBinding.currentPasswordEdt
+            newPassword.isBlank() ||
+                newPassword.length < ProfileRepository.MIN_PASSWORD_LENGTH ||
+                newPassword == currentPassword -> dialogBinding.newPasswordEdt
+            else -> dialogBinding.confirmPasswordEdt
+        }
+        target.error = message
+        target.requestFocus()
+    }
+
+    // ==========================================
     // LỊCH SỬ ĐƠN HÀNG & YÊU THÍCH
     // ==========================================
 
@@ -529,6 +661,11 @@ class ProfileActivity : BaseActivity() {
         binding.editProfileBtn.setOnClickListener {
 
             editProfile()
+        }
+
+        binding.changePasswordBtn.setOnClickListener {
+
+            changePassword()
         }
 
         binding.favoritesBtn.setOnClickListener {

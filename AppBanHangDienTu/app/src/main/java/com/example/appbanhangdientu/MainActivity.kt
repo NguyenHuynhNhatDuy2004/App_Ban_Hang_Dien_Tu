@@ -1,6 +1,9 @@
 
 package com.example.appbanhangdientu
 
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
@@ -20,6 +23,7 @@ import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.databinding.ActivityMainBinding
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.ProductSortOption
 import com.google.firebase.firestore.ListenerRegistration
 import java.text.Normalizer
 import java.util.Locale
@@ -34,6 +38,8 @@ class MainActivity : BaseActivity() {
         emptyList()
 
     private var selectedCategory = "Tất cả"
+
+    private var selectedSort = ProductSortOption.DEFAULT
 
     private var categoryAdapter: CategoryAdapter? =
         null
@@ -73,11 +79,18 @@ class MainActivity : BaseActivity() {
             savedInstanceState?.getString("CATEGORY")
                 ?: "Tất cả"
 
+        selectedSort =
+            savedInstanceState?.getString("SORT")
+                ?.let { runCatching { ProductSortOption.valueOf(it) }.getOrNull() }
+                ?: ProductSortOption.DEFAULT
+
         binding.searchEdt.setText(
             savedInstanceState?.getString("SEARCH") ?: ""
         )
 
         initRecyclerViews()
+
+        updateSortButtons()
 
         initListeners()
 
@@ -120,6 +133,11 @@ class MainActivity : BaseActivity() {
         outState.putString(
             "CATEGORY",
             selectedCategory
+        )
+
+        outState.putString(
+            "SORT",
+            selectedSort.name
         )
 
         outState.putString(
@@ -334,32 +352,35 @@ class MainActivity : BaseActivity() {
         }
 
         val filteredList =
-            allProducts.filter { product ->
+            ProductRepository.sortProducts(
+                allProducts.filter { product ->
 
-                val matchCategory =
-                    selectedCategory == "Tất cả" ||
-                            product.category.equals(
-                                selectedCategory,
-                                ignoreCase = true
-                            )
+                    val matchCategory =
+                        selectedCategory == "Tất cả" ||
+                                product.category.equals(
+                                    selectedCategory,
+                                    ignoreCase = true
+                                )
 
-                val searchableText =
-                    normalizeText(
-                        product.title + " " +
-                                product.category + " " +
-                                product.description + " " +
-                                product.specifications.values
-                                    .joinToString(" ")
-                    )
+                    val searchableText =
+                        normalizeText(
+                            product.title + " " +
+                                    product.category + " " +
+                                    product.description + " " +
+                                    product.specifications.values
+                                        .joinToString(" ")
+                        )
 
-                val matchSearch =
-                    query.split(Regex("\\s+"))
-                        .all { word ->
-                            searchableText.contains(word)
-                        }
+                    val matchSearch =
+                        query.split(Regex("\\s+"))
+                            .all { word ->
+                                searchableText.contains(word)
+                            }
 
-                matchCategory && matchSearch
-            }
+                    matchCategory && matchSearch
+                },
+                selectedSort
+            )
 
         binding.productCountTxt.text =
             "${filteredList.size} sản phẩm"
@@ -402,8 +423,12 @@ class MainActivity : BaseActivity() {
 
         selectedCategory = "Tất cả"
 
+        selectedSort = ProductSortOption.DEFAULT
+
         categoryAdapter
             ?.setSelectedCategory("Tất cả")
+
+        updateSortButtons()
 
         binding.categoryView.scrollToPosition(0)
 
@@ -467,6 +492,18 @@ class MainActivity : BaseActivity() {
             binding.searchEdt.setText("")
         }
 
+        binding.sortDefaultBtn.setOnClickListener {
+            selectSort(ProductSortOption.DEFAULT)
+        }
+
+        binding.sortPriceAscBtn.setOnClickListener {
+            selectSort(ProductSortOption.PRICE_ASC)
+        }
+
+        binding.sortPriceDescBtn.setOnClickListener {
+            selectSort(ProductSortOption.PRICE_DESC)
+        }
+
         binding.resetFilterBtn.setOnClickListener {
 
             if (loadError != null) {
@@ -476,6 +513,32 @@ class MainActivity : BaseActivity() {
             } else {
 
                 resetFilters()
+            }
+        }
+    }
+
+    private fun selectSort(option: ProductSortOption) {
+        if (selectedSort == option) return
+        selectedSort = option
+        updateSortButtons()
+        filterProducts()
+    }
+
+    private fun updateSortButtons() {
+        val density = resources.displayMetrics.density
+        val buttons = listOf(
+            binding.sortDefaultBtn to ProductSortOption.DEFAULT,
+            binding.sortPriceAscBtn to ProductSortOption.PRICE_ASC,
+            binding.sortPriceDescBtn to ProductSortOption.PRICE_DESC
+        )
+        for ((button, option) in buttons) {
+            val selected = option == selectedSort
+            button.isSelected = selected
+            button.setTextColor(Color.parseColor(if (selected) "#FFFFFF" else "#625DE8"))
+            button.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            button.background = GradientDrawable().apply {
+                cornerRadius = 18f * density
+                setColor(Color.parseColor(if (selected) "#625DE8" else "#EDEBFC"))
             }
         }
     }

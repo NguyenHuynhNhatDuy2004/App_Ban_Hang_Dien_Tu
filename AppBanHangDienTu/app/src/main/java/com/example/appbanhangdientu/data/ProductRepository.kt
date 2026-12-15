@@ -3,11 +3,25 @@ package com.example.appbanhangdientu.data
 import android.content.Context
 import com.example.appbanhangdientu.R
 import com.example.appbanhangdientu.model.Product
+import com.example.appbanhangdientu.model.ProductSortOption
 import com.example.appbanhangdientu.model.Category
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.ListenerRegistration
 
 object ProductRepository {
+
+    fun sortProducts(
+        products: List<Product>,
+        sortOption: ProductSortOption
+    ): List<Product> {
+        return when (sortOption) {
+            ProductSortOption.DEFAULT -> products.sortedBy { it.id }
+            ProductSortOption.PRICE_ASC ->
+                products.sortedWith(compareBy<Product> { it.price }.thenBy { it.id })
+            ProductSortOption.PRICE_DESC ->
+                products.sortedWith(compareByDescending<Product> { it.price }.thenBy { it.id })
+        }
+    }
 
     private fun mapProduct(
         context: Context,
