@@ -10,6 +10,8 @@ import com.google.firebase.firestore.Source
 
 class IntroAcivity : BaseActivity() {
 
+    override fun shouldShowChatBubble(): Boolean = false
+
     private lateinit var binding: ActivityIntroBinding
 
     private var isChecking = false

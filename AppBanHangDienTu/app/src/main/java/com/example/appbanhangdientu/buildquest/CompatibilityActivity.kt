@@ -10,12 +10,13 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.example.appbanhangdientu.BaseActivity
 import com.example.appbanhangdientu.R
 import com.example.appbanhangdientu.CartActivity
 import com.example.appbanhangdientu.data.CartRepository
 import com.example.appbanhangdientu.model.PcBuild
 
-class CompatibilityActivity : Activity() {
+class CompatibilityActivity : BaseActivity() {
 
     private lateinit var addButton: Button
 

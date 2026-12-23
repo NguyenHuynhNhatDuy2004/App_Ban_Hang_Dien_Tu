@@ -4,11 +4,12 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.*
+import com.example.appbanhangdientu.BaseActivity
 import com.example.appbanhangdientu.R
 import java.text.NumberFormat
 import java.util.Locale
 
-class BuildBudgetActivity : Activity() {
+class BuildBudgetActivity : BaseActivity() {
 
     private var budget = 20_000_000L
 

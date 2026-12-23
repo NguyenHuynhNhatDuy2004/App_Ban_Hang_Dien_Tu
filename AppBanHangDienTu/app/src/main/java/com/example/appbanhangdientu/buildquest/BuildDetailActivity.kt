@@ -8,9 +8,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.example.appbanhangdientu.BaseActivity
 import com.example.appbanhangdientu.R
 
-class BuildDetailActivity : Activity() {
+class BuildDetailActivity : BaseActivity() {
 
     private lateinit var txtBuildName: TextView
     private lateinit var txtBuildTotal: TextView

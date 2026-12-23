@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floatingChatBubbleRoot"
+    android:layout_width="58dp"
+    android:layout_height="58dp"
+    android:clickable="true"
+    android:contentDescription="Trợ lý Chatbot TechStore"
+    android:elevation="10dp"
+    android:focusable="true">
+
+    <FrameLayout
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_chat_bubble">
+
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:contentDescription="Chatbot AI"
+            android:src="@drawable/ic_chat_bot" />
+
+    </FrameLayout>
+
+    <View
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="2dp"
+        android:background="@drawable/bg_chat_online_dot" />
+
+</FrameLayout>
+

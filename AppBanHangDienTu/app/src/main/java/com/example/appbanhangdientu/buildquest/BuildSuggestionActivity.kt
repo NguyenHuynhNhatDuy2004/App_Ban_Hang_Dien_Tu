@@ -9,11 +9,12 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.example.appbanhangdientu.BaseActivity
 import com.example.appbanhangdientu.R
 import com.example.appbanhangdientu.data.BuildQuestRepository
 import com.example.appbanhangdientu.model.PcBuild
 
-class BuildSuggestionActivity : Activity() {
+class BuildSuggestionActivity : BaseActivity() {
 
     private lateinit var buttons: List<Button>
 

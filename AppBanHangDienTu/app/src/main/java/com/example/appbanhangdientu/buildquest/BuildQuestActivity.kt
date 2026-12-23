@@ -7,9 +7,10 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.RadioGroup
 import android.widget.Toast
+import com.example.appbanhangdientu.BaseActivity
 import com.example.appbanhangdientu.R
 
-class BuildQuestActivity : Activity() {
+class BuildQuestActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
