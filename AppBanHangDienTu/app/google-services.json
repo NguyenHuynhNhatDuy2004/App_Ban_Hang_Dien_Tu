@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "702151435563",
+    "project_id": "appbanhangdientu",
+    "storage_bucket": "appbanhangdientu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:702151435563:android:f722cc5f1c12bf3afbd16e",
+        "android_client_info": {
+          "package_name": "com.example.appbanhangdientu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCy0JZxSoyccpmAKgfxBqNfPWlyacS18to"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

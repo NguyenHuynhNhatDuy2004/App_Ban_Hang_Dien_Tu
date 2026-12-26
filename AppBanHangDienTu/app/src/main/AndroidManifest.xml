@@ -2,8 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -95,21 +93,48 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- BUILD QUEST -->
         <activity
-            android:name=".AiAdvisorActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:name=".buildquest.BuildQuestActivity"
+            android:exported="false" />
 
+        <activity
+            android:name=".buildquest.BuildBudgetActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".buildquest.BuildSuggestionActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".buildquest.BuildDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".buildquest.ChangeComponentActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".buildquest.CompatibilityActivity"
+            android:exported="false" />
         <activity
             android:name=".OrderHistoryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OrderDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".FavoritesActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".ProductCompareActivity"
+            android:name=".ReviewsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
     </application>
-
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

@@ -1,65 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="#F5F6FA"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="16dp">
 
-        <RelativeLayout
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp">
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <ImageView
                 android:id="@+id/backBtn"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_centerVertical="true"
-                android:src="@drawable/back" />
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
+                android:src="@drawable/back"
+                android:contentDescription="Quay lại" />
 
             <TextView
                 android:id="@+id/formTitle"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
-                android:text="Thêm Sản Phẩm Mới"
-                android:textColor="#000000"
-                android:textSize="18sp"
+                android:layout_weight="1"
+                android:text="Thêm sản phẩm"
+                android:textColor="#172033"
+                android:textSize="20sp"
                 android:textStyle="bold" />
-        </RelativeLayout>
+
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="center_horizontal"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/productImg"
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_admin_card"
+            android:scaleType="fitCenter"
+            android:padding="16dp"
+            android:src="@drawable/intro_logo"
+            android:contentDescription="Ảnh sản phẩm" />
+
+        <Button
+            android:id="@+id/chooseImageBtn"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Chọn hình ảnh"
+            android:textAllCaps="false" />
+
+        <TextView
+            android:id="@+id/imageNameTxt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="intro_logo"
+            android:textColor="#757575"
+            android:textSize="12sp" />
 
         <EditText
             android:id="@+id/titleEdt"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="12dp"
-            android:background="@color/lightGrey"
-            android:hint="Tên sản phẩm (VD: iPhone 16)"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_admin_card"
+            android:hint="Tên sản phẩm"
+            android:inputType="textCapSentences"
             android:paddingHorizontal="16dp"
             android:textSize="14sp" />
 
-        <EditText
-            android:id="@+id/categoryEdt"
+        <Spinner
+            android:id="@+id/categorySpinner"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="52dp"
             android:layout_marginTop="12dp"
-            android:background="@color/lightGrey"
-            android:hint="Danh mục (VD: Điện thoại, Laptop)"
-            android:paddingHorizontal="16dp"
-            android:textSize="14sp" />
+            android:background="@drawable/bg_admin_card" />
 
         <EditText
             android:id="@+id/priceEdt"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="52dp"
             android:layout_marginTop="12dp"
-            android:background="@color/lightGrey"
+            android:background="@drawable/bg_admin_card"
             android:hint="Giá bán (VNĐ)"
             android:inputType="numberDecimal"
             android:paddingHorizontal="16dp"
@@ -68,25 +104,77 @@
         <EditText
             android:id="@+id/descEdt"
             android:layout_width="match_parent"
-            android:layout_height="100dp"
+            android:layout_height="120dp"
             android:layout_marginTop="12dp"
-            android:background="@color/lightGrey"
+            android:background="@drawable/bg_admin_card"
             android:gravity="top"
-            android:hint="Mô tả chi tiết sản phẩm"
+            android:hint="Mô tả chi tiết"
+            android:inputType="textMultiLine"
             android:padding="16dp"
             android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Thông số kỹ thuật"
+            android:textColor="#172033"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Mỗi dòng nhập theo dạng tên_thông_số=giá_trị"
+            android:textColor="#757575"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/specTemplateBtn"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Tạo mẫu thông số theo danh mục"
+            android:textAllCaps="false" />
+
+        <EditText
+            android:id="@+id/specsEdt"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:background="@drawable/bg_admin_card"
+            android:gravity="top"
+            android:hint="socket=LGA1700&#10;cores=6&#10;threads=12"
+            android:inputType="textMultiLine"
+            android:padding="16dp"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/statusTxt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="#DC2626"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/retryBtn"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Tải lại"
+            android:visibility="gone" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/saveBtn"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:layout_marginTop="24dp"
-            android:background="@color/purple"
-            android:text="Lưu Sản Phẩm"
+            android:layout_marginTop="20dp"
+            android:backgroundTint="#625DE8"
+            android:text="Lưu sản phẩm"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
 
     </LinearLayout>
+
 </ScrollView>

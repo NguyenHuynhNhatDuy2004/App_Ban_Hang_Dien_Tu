@@ -1,41 +1,48 @@
-<?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#F8F9FA">
 
-    <!-- Top Bar -->
+    <!-- HEADER -->
+
     <RelativeLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="60dp"
         android:background="#FFFFFF"
         android:elevation="2dp"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="12dp">
 
         <ImageView
             android:id="@+id/backBtn"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_centerVertical="true"
-            android:src="@drawable/back" />
+            android:padding="12dp"
+            android:src="@drawable/back"
+            android:contentDescription="Quay lại"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
-            android:text="Thanh Toán Đơn Hàng"
-            android:textColor="#000000"
+            android:text="Thanh toán đơn hàng"
+            android:textColor="#172033"
             android:textSize="18sp"
             android:textStyle="bold" />
+
     </RelativeLayout>
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_below="@+id/topBar"
         android:layout_above="@+id/bottomCheckoutBar"
-        android:layout_below="@+id/topBar">
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -43,12 +50,13 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- Section 1: Thông tin giao hàng -->
+            <!-- THÔNG TIN GIAO HÀNG -->
+
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="14dp"
                 app:cardElevation="2dp">
 
                 <LinearLayout
@@ -59,160 +67,235 @@
                     android:padding="16dp">
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="📍 Thông Tin Nhận Hàng"
-                        android:textColor="#212121"
-                        android:textSize="16sp"
+                        android:text="Thông tin nhận hàng"
+                        android:textColor="#172033"
+                        android:textSize="17sp"
                         android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Họ và tên người nhận *"
+                        android:textColor="#64748B"
+                        android:textSize="13sp" />
 
                     <EditText
                         android:id="@+id/nameEdt"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="12dp"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_search_input"
-                        android:hint="Họ và tên người nhận (*)"
+                        android:hint="Nhập họ và tên"
                         android:inputType="textPersonName"
                         android:paddingHorizontal="14dp"
+                        android:maxLength="100"
+                        android:singleLine="true"
                         android:textColor="#212121"
                         android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Số điện thoại *"
+                        android:textColor="#64748B"
+                        android:textSize="13sp" />
 
                     <EditText
                         android:id="@+id/phoneEdt"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_search_input"
-                        android:hint="Số điện thoại liên hệ (*)"
+                        android:hint="Nhập số điện thoại"
                         android:inputType="phone"
+                        android:maxLength="10"
+                        android:singleLine="true"
                         android:paddingHorizontal="14dp"
                         android:textColor="#212121"
                         android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Địa chỉ giao hàng *"
+                        android:textColor="#64748B"
+                        android:textSize="13sp" />
 
                     <EditText
                         android:id="@+id/addressEdt"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
+                        android:layout_height="100dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_search_input"
-                        android:hint="Địa chỉ giao hàng chi tiết (*)"
-                        android:inputType="textPostalAddress"
-                        android:paddingHorizontal="14dp"
+                        android:hint="Số nhà, đường, phường/xã, tỉnh/thành phố"
+                        android:inputType="textPostalAddress|textMultiLine"
+                        android:gravity="top|start"
+                        android:maxLength="500"
+                        android:padding="14dp"
                         android:textColor="#212121"
                         android:textSize="14sp" />
 
-                    <EditText
-                        android:id="@+id/noteEdt"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_search_input"
-                        android:hint="Ghi chú đơn hàng (Ví dụ: Giao giờ hành chính)"
-                        android:inputType="text"
-                        android:paddingHorizontal="14dp"
-                        android:textColor="#212121"
-                        android:textSize="14sp" />
                 </LinearLayout>
+
             </androidx.cardview.widget.CardView>
 
-            <!-- Section 2: Phương thức thanh toán -->
+            <!-- DANH SÁCH SẢN PHẨM -->
+
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="14dp"
                 app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="#FFFFFF"
                     android:orientation="vertical"
+                    android:background="#FFFFFF"
                     android:padding="16dp">
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="💳 Phương Thức Thanh Toán"
-                        android:textColor="#212121"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <RadioGroup
-                        android:id="@+id/paymentRadioGroup"
+                        android:id="@+id/orderModeTxt"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp">
+                        android:text="Sản phẩm đặt mua"
+                        android:textColor="#172033"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
 
-                        <RadioButton
-                            android:id="@+id/radioCod"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:checked="true"
-                            android:text="💵 Thanh toán khi nhận hàng (COD)"
-                            android:textColor="#212121"
-                            android:textSize="14sp" />
+                    <ProgressBar
+                        android:id="@+id/progressBar"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="16dp"
+                        android:visibility="gone" />
 
-                        <RadioButton
-                            android:id="@+id/radioMomo"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:text="📱 Ví MoMo (Thanh toán Online)"
-                            android:textColor="#212121"
-                            android:textSize="14sp" />
+                    <TextView
+                        android:id="@+id/loadStatusTxt"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:textColor="#757575"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
 
-                        <RadioButton
-                            android:id="@+id/radioBanking"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:text="🏦 Chuyển khoản Ngân hàng (Mã QR)"
-                            android:textColor="#212121"
-                            android:textSize="14sp" />
+                    <Button
+                        android:id="@+id/retryBtn"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center_horizontal"
+                        android:text="Thử lại"
+                        android:textAllCaps="false"
+                        android:visibility="gone" />
 
-                        <RadioButton
-                            android:id="@+id/radioZaloPay"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:text="💳 Ví ZaloPay / Thẻ ATM Quốc tế"
-                            android:textColor="#212121"
-                            android:textSize="14sp" />
-                    </RadioGroup>
+                    <LinearLayout
+                        android:id="@+id/orderItemsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+
                 </LinearLayout>
+
             </androidx.cardview.widget.CardView>
 
-            <!-- Section 3: Tổng quan phí đơn hàng -->
+            <!-- PHƯƠNG THỨC THANH TOÁN -->
+
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="14dp"
                 app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="#FFFFFF"
                     android:orientation="vertical"
+                    android:background="#FFFFFF"
                     android:padding="16dp">
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="📋 Chi Tiết Thanh Toán"
-                        android:textColor="#212121"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <RelativeLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp">
+                        android:text="Phương thức thanh toán"
+                        android:textColor="#172033"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="#F0EEFF"
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Tạm tính tiền hàng:"
+                            android:text="✓ Thanh toán khi nhận hàng (COD)"
+                            android:textColor="@color/purple"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Thanh toán cho người giao hàng khi nhận sản phẩm."
+                            android:textColor="#64748B"
+                            android:textSize="13sp" />
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+            </androidx.cardview.widget.CardView>
+
+            <!-- TỔNG TIỀN -->
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="#FFFFFF"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Chi tiết thanh toán"
+                        android:textColor="#172033"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Tạm tính tiền hàng"
                             android:textColor="#757575"
                             android:textSize="14sp" />
 
@@ -220,22 +303,23 @@
                             android:id="@+id/subtotalTxt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_alignParentEnd="true"
-                            android:text="34.960.000 VNĐ"
+                            android:text="0 đ"
                             android:textColor="#212121"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-                    </RelativeLayout>
+                            android:textSize="14sp" />
 
-                    <RelativeLayout
+                    </LinearLayout>
+
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp">
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="Phí vận chuyển:"
+                            android:layout_weight="1"
+                            android:text="Phí vận chuyển"
                             android:textColor="#757575"
                             android:textSize="14sp" />
 
@@ -243,27 +327,30 @@
                             android:id="@+id/shippingTxt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_alignParentEnd="true"
-                            android:text="30.000 VNĐ"
+                            android:text="0 đ"
                             android:textColor="#212121"
                             android:textSize="14sp" />
-                    </RelativeLayout>
+
+                    </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginVertical="12dp"
-                        android:background="#E0E0E0" />
+                        android:layout_marginVertical="14dp"
+                        android:background="#EEEEEE" />
 
-                    <RelativeLayout
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="Tổng tiền thanh toán:"
-                            android:textColor="#212121"
+                            android:layout_weight="1"
+                            android:text="Tổng thanh toán"
+                            android:textColor="#172033"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
@@ -271,23 +358,27 @@
                             android:id="@+id/totalTxt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_alignParentEnd="true"
-                            android:text="34.990.000 VNĐ"
+                            android:text="0 đ"
                             android:textColor="@color/purple"
-                            android:textSize="18sp"
+                            android:textSize="19sp"
                             android:textStyle="bold" />
-                    </RelativeLayout>
+
+                    </LinearLayout>
+
                 </LinearLayout>
+
             </androidx.cardview.widget.CardView>
 
         </LinearLayout>
+
     </ScrollView>
 
-    <!-- Bottom Checkout Action Bar -->
+    <!-- NÚT ĐẶT HÀNG -->
+
     <LinearLayout
         android:id="@+id/bottomCheckoutBar"
         android:layout_width="match_parent"
-        android:layout_height="72dp"
+        android:layout_height="76dp"
         android:layout_alignParentBottom="true"
         android:background="#FFFFFF"
         android:elevation="8dp"
@@ -312,23 +403,26 @@
                 android:id="@+id/barTotalTxt"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="34.990.000 VNĐ"
+                android:text="0 đ"
                 android:textColor="@color/purple"
-                android:textSize="17sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
+
         </LinearLayout>
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/confirmOrderBtn"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:background="@drawable/bg_rounded_button"
-            android:paddingHorizontal="24dp"
-            android:text="Xác Nhận Đặt Hàng 🚀"
+            android:paddingHorizontal="22dp"
+            android:text="Đặt hàng"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:enabled="false" />
+
     </LinearLayout>
 
 </RelativeLayout>
