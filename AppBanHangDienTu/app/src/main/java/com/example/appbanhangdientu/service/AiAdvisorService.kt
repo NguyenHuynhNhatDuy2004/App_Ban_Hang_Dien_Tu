@@ -18,7 +18,7 @@ data class AiRecommendationResponse(
 class AiAdvisorService {
 
     companion object {
-        private const val API_KEY = "AQ.Ab8RN6K9HY-jR4I9CTGQaa4zvRcO_NeiMoEiKteF9l2IYi-B1g"
+        private const val API_KEY = ""
         private const val MODEL_NAME = "gemini-1.5-flash"
     }
 
