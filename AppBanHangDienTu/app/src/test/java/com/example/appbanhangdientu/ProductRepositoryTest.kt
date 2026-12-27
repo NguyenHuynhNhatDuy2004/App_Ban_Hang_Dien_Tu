@@ -1,6 +1,9 @@
 package com.example.appbanhangdientu
 
 import com.example.appbanhangdientu.data.ProductRepository
+import com.example.appbanhangdientu.data.parseBooleanSafe
+import com.example.appbanhangdientu.data.parseDoubleSafe
+import com.example.appbanhangdientu.data.parseLongSafe
 import com.example.appbanhangdientu.model.Product
 import com.example.appbanhangdientu.model.ProductSortOption
 import org.junit.Assert.assertEquals
@@ -58,6 +61,21 @@ class ProductRepositoryTest {
     @Test
     fun sortProducts_handlesEmptyList() {
         assertTrue(ProductRepository.sortProducts(emptyList(), ProductSortOption.PRICE_ASC).isEmpty())
+    }
+
+    @Test
+    fun firestoreSafeParsers_handleNumbersAndStringsWithoutThrowing() {
+        assertEquals(12L, parseLongSafe(12L))
+        assertEquals(12L, parseLongSafe(" 12 "))
+        assertEquals(null, parseLongSafe("abc"))
+
+        assertEquals(25000000.0, parseDoubleSafe(25000000L)!!, 0.1)
+        assertEquals(25000000.0, parseDoubleSafe("25000000")!!, 0.1)
+        assertEquals(null, parseDoubleSafe("invalid"))
+
+        assertEquals(true, parseBooleanSafe(true))
+        assertEquals(false, parseBooleanSafe("false"))
+        assertEquals(null, parseBooleanSafe("unknown"))
     }
 }
 

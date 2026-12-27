@@ -29,7 +29,7 @@ object ProductRepository {
     ): Product {
 
         val imageName =
-            document.getString("imageName") ?: "intro_logo"
+            document.getStringSafe("imageName") ?: "intro_logo"
 
         val imageId = context.resources.getIdentifier(
             imageName,
@@ -46,22 +46,22 @@ object ProductRepository {
 
         // Chỉ tính đánh giá thật: sản phẩm chưa có ratingTotal (số sao nhập sẵn) coi như chưa có đánh giá
         val ratingStats = ReviewRepository.readRatingStats(
-            document.getLong("ratingTotal"),
-            document.getLong("reviewCount")
+            document.getLongSafe("ratingTotal"),
+            document.getLongSafe("reviewCount")
         )
 
         return Product(
-            id = document.getLong("id")?.toInt()
+            id = document.getLongSafe("id")?.toInt()
                 ?: document.id.toIntOrNull() ?: 0,
 
-            title = document.getString("title") ?: "",
+            title = document.getStringSafe("title") ?: "",
 
             description =
-                document.getString("description") ?: "",
+                document.getStringSafe("description") ?: "",
 
-            price = document.getDouble("price") ?: 0.0,
+            price = document.getDoubleSafe("price") ?: 0.0,
 
-            oldPrice = document.getDouble("oldPrice"),
+            oldPrice = document.getDoubleSafe("oldPrice"),
 
             rating =
                 ratingStats.average.toFloat(),
@@ -75,7 +75,7 @@ object ProductRepository {
                 R.drawable.intro_logo
             },
 
-            category = document.getString("category") ?: "",
+            category = document.getStringSafe("category") ?: "",
 
             specifications = specifications
         )
@@ -97,7 +97,7 @@ object ProductRepository {
 
                 val products = snapshot?.documents
                     ?.filter {
-                        it.getBoolean("active") != false
+                        it.getBooleanSafe("active") != false
                     }
                     ?.map {
                         mapProduct(context, it)
@@ -123,16 +123,18 @@ object ProductRepository {
                 }
 
                 val categories = snapshot?.documents
-                    ?.map { document ->
+                    ?.mapNotNull { document ->
+                        val title = document.getStringSafe("title")?.trim().orEmpty()
+                        if (title.isEmpty()) return@mapNotNull null
 
                         Category(
-                            id = document.getLong("id")
-                                ?.toInt() ?: 0,
-
-                            title =
-                                document.getString("title") ?: ""
+                            id = document.getLongSafe("id")?.toInt()
+                                ?: document.id.toIntOrNull()
+                                ?: 0,
+                            title = title
                         )
                     }
+                    ?.filterNot { it.title.equals("Tất cả", ignoreCase = true) }
                     ?.sortedBy { it.id }
                     ?: emptyList()
 
@@ -158,7 +160,7 @@ object ProductRepository {
             .addOnSuccessListener { document ->
 
                 if (document.exists() &&
-                    document.getBoolean("active") != false
+                    document.getBooleanSafe("active") != false
                 ) {
                     onSuccess(mapProduct(context, document))
                 } else {
