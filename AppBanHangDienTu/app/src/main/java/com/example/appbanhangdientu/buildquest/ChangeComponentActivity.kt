@@ -8,10 +8,11 @@ import android.widget.Button
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Toast
+import com.example.appbanhangdientu.BaseActivity
 import com.example.appbanhangdientu.R
 import com.example.appbanhangdientu.model.Product
 
-class ChangeComponentActivity : Activity() {
+class ChangeComponentActivity : BaseActivity() {
 
     private val options =
         mutableMapOf<Int, Product?>()

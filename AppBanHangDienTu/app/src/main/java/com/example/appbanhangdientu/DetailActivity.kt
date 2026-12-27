@@ -22,6 +22,8 @@ import java.util.Locale
 
 class DetailActivity : BaseActivity() {
 
+    override fun chatContextProductId(): Int? = productId.takeIf { it > 0 }
+
     private lateinit var binding: ActivityDetailBinding
 
     private var currentProduct: Product? = null
