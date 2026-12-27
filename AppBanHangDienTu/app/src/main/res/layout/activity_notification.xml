@@ -137,7 +137,8 @@
                 android:id="@+id/homeIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/btn_1"
+                android:src="@drawable/ic_nav_home"
+                android:tint="#757575"
                 android:contentDescription="Trang chủ" />
 
             <TextView
@@ -167,7 +168,8 @@
                 android:id="@+id/cartIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/btn_3"
+                android:src="@drawable/ic_nav_cart"
+                android:tint="#757575"
                 android:contentDescription="Giỏ hàng" />
 
             <TextView
@@ -197,7 +199,8 @@
                 android:id="@+id/bellIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/bell_icon"
+                android:src="@drawable/ic_nav_bell"
+                android:tint="@color/purple"
                 android:contentDescription="Thông báo" />
 
             <TextView
@@ -228,7 +231,8 @@
                 android:id="@+id/profileIcon"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/btn_5"
+                android:src="@drawable/ic_nav_profile"
+                android:tint="#757575"
                 android:contentDescription="Cá nhân" />
 
             <TextView
@@ -236,7 +240,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Profile"
+                android:text="Cá nhân"
                 android:textColor="#757575"
                 android:textSize="11sp" />
 
