@@ -10,6 +10,8 @@ import com.google.firebase.firestore.FieldValue
 
 class LoginActivity : BaseActivity() {
 
+    override fun shouldShowChatBubble(): Boolean = false
+
     private lateinit var binding: ActivityLoginBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {

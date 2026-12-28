@@ -42,12 +42,12 @@ object BuildQuestRepository {
 
                     .mapNotNull { document ->
 
-                        val id = document.getLong("id")
+                        val id = document.getLongSafe("id")
                             ?.toInt()
                             ?: document.id.toIntOrNull()
                             ?: return@mapNotNull null
 
-                        val price = document.getDouble("price")
+                        val price = document.getDoubleSafe("price")
                             ?: return@mapNotNull null
 
                         if (!price.isFinite() || price <= 0) {
@@ -87,18 +87,18 @@ object BuildQuestRepository {
                             price = price,
 
                             oldPrice =
-                                document.getDouble("oldPrice"),
+                                document.getDoubleSafe("oldPrice"),
 
                             rating =
                                 ReviewRepository.readRatingStats(
-                                    document.getLong("ratingTotal"),
-                                    document.getLong("reviewCount")
+                                    document.getLongSafe("ratingTotal"),
+                                    document.getLongSafe("reviewCount")
                                 ).average.toFloat(),
 
                             reviewCount =
                                 ReviewRepository.readRatingStats(
-                                    document.getLong("ratingTotal"),
-                                    document.getLong("reviewCount")
+                                    document.getLongSafe("ratingTotal"),
+                                    document.getLongSafe("reviewCount")
                                 ).reviewCount.toInt(),
 
                             imageResId = if (imageId != 0) {

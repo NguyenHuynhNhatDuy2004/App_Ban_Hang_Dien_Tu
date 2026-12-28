@@ -9,6 +9,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 open class AdminBaseActivity : BaseActivity() {
 
+    override fun shouldShowChatBubble(): Boolean = false
+
     override fun onStart() {
         super.onStart()
 

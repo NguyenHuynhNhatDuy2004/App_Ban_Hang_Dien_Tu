@@ -20,6 +20,10 @@ import com.google.firebase.firestore.ListenerRegistration
 
 class ReviewsActivity : BaseActivity() {
 
+    override fun shouldShowChatBubble(): Boolean = !adminMode
+
+    override fun chatContextProductId(): Int? = productId.takeIf { it > 0 }
+
     companion object {
         const val EXTRA_PRODUCT_ID = "PRODUCT_ID"
         const val EXTRA_PRODUCT_TITLE = "PRODUCT_TITLE"

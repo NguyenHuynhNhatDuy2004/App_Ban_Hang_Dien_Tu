@@ -46,12 +46,12 @@ object ProductRepository {
 
         // Chỉ tính đánh giá thật: sản phẩm chưa có ratingTotal (số sao nhập sẵn) coi như chưa có đánh giá
         val ratingStats = ReviewRepository.readRatingStats(
-            document.getLong("ratingTotal"),
-            document.getLong("reviewCount")
+            document.getLongSafe("ratingTotal"),
+            document.getLongSafe("reviewCount")
         )
 
         return Product(
-            id = document.getLong("id")?.toInt()
+            id = document.getLongSafe("id")?.toInt()
                 ?: document.id.toIntOrNull() ?: 0,
 
             title = document.getString("title") ?: "",
@@ -99,8 +99,8 @@ object ProductRepository {
                     ?.filter {
                         it.getBoolean("active") != false
                     }
-                    ?.mapNotNull { doc ->
-                        runCatching { mapProduct(context, doc) }.getOrNull()
+                    ?.map {
+                        mapProduct(context, it)
                     }
                     ?.sortedBy { it.id }
                     ?: emptyList()
@@ -123,13 +123,15 @@ object ProductRepository {
                 }
 
                 val categories = snapshot?.documents
-                    ?.mapNotNull { document ->
-                        runCatching {
-                            Category(
-                                id = document.getLong("id")?.toInt() ?: 0,
-                                title = document.getString("title") ?: ""
-                            )
-                        }.getOrNull()
+                    ?.map { document ->
+
+                        Category(
+                            id = document.getLongSafe("id")
+                                ?.toInt() ?: 0,
+
+                            title =
+                                document.getString("title") ?: ""
+                        )
                     }
                     ?.sortedBy { it.id }
                     ?: emptyList()

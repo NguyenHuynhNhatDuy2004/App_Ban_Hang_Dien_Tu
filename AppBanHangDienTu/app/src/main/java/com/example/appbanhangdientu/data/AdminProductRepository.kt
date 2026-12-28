@@ -23,7 +23,7 @@ object AdminProductRepository {
     ): AdminProduct? {
 
         val id =
-            document.getLong("id")?.toInt()
+            document.getLongSafe("id")?.toInt()
                 ?: document.id.toIntOrNull()
                 ?: return null
 
@@ -63,17 +63,17 @@ object AdminProductRepository {
                 document.getString("category") ?: "",
 
             price =
-                document.getDouble("price") ?: 0.0,
+                document.getDoubleSafe("price") ?: 0.0,
 
             description =
-                document.getString("description") ?: "",
+                document.getStringSafe("description") ?: "",
 
             imageName = imageName,
 
             imageResId = imageResId,
 
             active =
-                document.getBoolean("active") != false,
+                document.getBooleanSafe("active") != false,
 
             specifications = specifications
         )

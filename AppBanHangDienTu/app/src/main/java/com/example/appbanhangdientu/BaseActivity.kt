@@ -9,8 +9,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.appbanhangdientu.chatbot.ChatbotBottomSheet
+import com.example.appbanhangdientu.chatbot.FloatingChatBubbleHelper
+import com.example.appbanhangdientu.data.FirebaseManager
 
 open class BaseActivity : AppCompatActivity() {
+
+    private var chatBubbleHelper: FloatingChatBubbleHelper? = null
+    private var chatBottomSheet: ChatbotBottomSheet? = null
+
+    protected open fun shouldShowChatBubble(): Boolean = true
+
+    protected open fun chatContextProductId(): Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,5 +75,52 @@ open class BaseActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(rootView)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateChatBubbleVisibility()
+    }
+
+    override fun onDestroy() {
+        chatBottomSheet?.dismiss()
+        chatBottomSheet = null
+        chatBubbleHelper?.detach()
+        chatBubbleHelper = null
+        super.onDestroy()
+    }
+
+    private fun updateChatBubbleVisibility() {
+        if (!shouldShowChatBubble() || !FirebaseManager.isLoggedIn()) {
+            chatBubbleHelper?.setVisible(false)
+            return
+        }
+
+        val helper = chatBubbleHelper ?: FloatingChatBubbleHelper(
+            activity = this,
+            onBubbleClick = { openChatbotSheet() }
+        ).also { chatBubbleHelper = it }
+
+        helper.attach()
+        helper.setVisible(chatBottomSheet?.isShowing() != true)
+        helper.syncPosition(animate = false)
+    }
+
+    private fun openChatbotSheet() {
+        if (isFinishing || isDestroyed || chatBottomSheet?.isShowing() == true) return
+        chatBubbleHelper?.setVisible(false)
+        val sheet = ChatbotBottomSheet(
+            activity = this,
+            currentProductId = chatContextProductId(),
+            onDismissed = {
+                chatBottomSheet = null
+                if (!isFinishing && !isDestroyed && shouldShowChatBubble() && FirebaseManager.isLoggedIn()) {
+                    chatBubbleHelper?.setVisible(true)
+                    chatBubbleHelper?.syncPosition(animate = false)
+                }
+            }
+        )
+        chatBottomSheet = sheet
+        sheet.show()
     }
 }

@@ -1,5 +1,6 @@
 package com.example.appbanhangdientu.data
 
+import com.example.appbanhangdientu.chatbot.ChatSessionStore
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -34,6 +35,7 @@ object FirebaseManager {
     }
 
     fun logout() {
+        ChatSessionStore.reset()
         auth.signOut()
     }
 }
