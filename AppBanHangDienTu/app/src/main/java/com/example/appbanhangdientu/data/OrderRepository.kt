@@ -14,21 +14,15 @@ object OrderRepository {
     const val SHIPPING_FEE = 30000.0
 
     fun createOrder(
-
         customerName: String,
-
         customerPhone: String,
-
         address: String,
-
         cartItems: List<CartItem>,
-
+        voucherCode: String? = null,
+        discountAmount: Double = 0.0,
         onSuccess: (String) -> Unit,
-
         onError: (Exception) -> Unit,
-
         fromCart: Boolean = true
-
     ) {
 
         val uid = FirebaseAuth.getInstance()
@@ -236,8 +230,7 @@ object OrderRepository {
             // TÍNH TỔNG TIỀN
             // ==================================
 
-            val totalPrice =
-                subtotal + SHIPPING_FEE
+            val finalTotal = (subtotal + SHIPPING_FEE - discountAmount).coerceAtLeast(0.0)
 
             // ==================================
             // DỮ LIỆU ĐƠN HÀNG
@@ -259,7 +252,11 @@ object OrderRepository {
 
                 "shippingFee" to SHIPPING_FEE,
 
-                "totalPrice" to totalPrice,
+                "discountAmount" to discountAmount,
+
+                "voucherCode" to (voucherCode ?: ""),
+
+                "totalPrice" to finalTotal,
 
                 "itemCount" to cartItems.sumOf {
                     it.quantity

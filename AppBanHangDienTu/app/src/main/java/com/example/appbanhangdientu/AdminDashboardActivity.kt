@@ -272,6 +272,13 @@ class AdminDashboardActivity : AdminBaseActivity() {
             )
         }
 
+        binding.voucherMgmtBtn.setOnClickListener {
+
+            navigateTo(
+                AdminVoucherListActivity::class.java
+            )
+        }
+
         binding.revenueBtn.setOnClickListener {
 
             navigateTo(

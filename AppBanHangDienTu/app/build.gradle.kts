@@ -72,4 +72,7 @@ dependencies {
 
 // Cơ sở dữ liệu Firestore
     implementation("com.google.firebase:firebase-firestore")
+
+    // Glide (Tải hình ảnh từ URL / Firebase Storage)
+    implementation("com.github.bumptech.glide:glide:4.16.0")
 }

@@ -99,8 +99,8 @@ object ProductRepository {
                     ?.filter {
                         it.getBoolean("active") != false
                     }
-                    ?.map {
-                        mapProduct(context, it)
+                    ?.mapNotNull { doc ->
+                        runCatching { mapProduct(context, doc) }.getOrNull()
                     }
                     ?.sortedBy { it.id }
                     ?: emptyList()
@@ -123,15 +123,13 @@ object ProductRepository {
                 }
 
                 val categories = snapshot?.documents
-                    ?.map { document ->
-
-                        Category(
-                            id = document.getLong("id")
-                                ?.toInt() ?: 0,
-
-                            title =
-                                document.getString("title") ?: ""
-                        )
+                    ?.mapNotNull { document ->
+                        runCatching {
+                            Category(
+                                id = document.getLong("id")?.toInt() ?: 0,
+                                title = document.getString("title") ?: ""
+                            )
+                        }.getOrNull()
                     }
                     ?.sortedBy { it.id }
                     ?: emptyList()

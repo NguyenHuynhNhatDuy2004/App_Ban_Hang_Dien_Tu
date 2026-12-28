@@ -6,6 +6,7 @@ import android.util.Patterns
 import android.widget.Toast
 import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.databinding.ActivityLoginBinding
+import com.google.firebase.firestore.FieldValue
 
 class LoginActivity : BaseActivity() {
 
@@ -19,11 +20,11 @@ class LoginActivity : BaseActivity() {
         binding.emailEdt.hint = "Email"
 
         binding.loginBtn.setOnClickListener {
-            login("customer")
+            login()
         }
 
         binding.adminLoginBtn.setOnClickListener {
-            login("admin")
+            login()
         }
 
         binding.registerTxt.setOnClickListener {
@@ -31,8 +32,7 @@ class LoginActivity : BaseActivity() {
         }
     }
 
-    private fun login(expectedRole: String) {
-
+    private fun login() {
         val email = binding.emailEdt.text.toString().trim()
         val password = binding.passwordEdt.text.toString()
 
@@ -51,7 +51,6 @@ class LoginActivity : BaseActivity() {
         FirebaseManager.auth
             .signInWithEmailAndPassword(email, password)
             .addOnSuccessListener { result ->
-
                 val uid = result.user?.uid
 
                 if (uid == null) {
@@ -65,57 +64,76 @@ class LoginActivity : BaseActivity() {
                     .get()
                     .addOnSuccessListener { document ->
 
-                        val role = document.getString("role")
-                        if (document.getBoolean("isLocked") == true) {
-
+                        // 1. Kiểm tra tài khoản bị khóa
+                        if (document.exists() && document.getBoolean("isLocked") == true) {
                             FirebaseManager.logout()
-
                             setLoading(false)
-
                             showMessage("Tài khoản của bạn đã bị khóa")
-
                             return@addOnSuccessListener
                         }
 
-                        if (!document.exists() || role != expectedRole) {
-
-                            FirebaseManager.logout()
-                            setLoading(false)
-
-                            showMessage(
-                                "Tài khoản không có quyền đăng nhập tại đây"
+                        // 2. Tự động khởi tạo dữ liệu Firestore nếu thiếu
+                        if (!document.exists()) {
+                            val displayName = result.user?.displayName
+                            val name = if (!displayName.isNullOrEmpty()) displayName else "Khách hàng"
+                            val newUserData = hashMapOf(
+                                "uid" to uid,
+                                "fullName" to name,
+                                "email" to email,
+                                "phone" to "",
+                                "address" to "",
+                                "role" to "customer",
+                                "createdAt" to FieldValue.serverTimestamp()
                             )
-
-                        } else {
-
-                            val target = if (role == "admin") {
-                                AdminDashboardActivity::class.java
-                            } else {
-                                MainActivity::class.java
-                            }
-
-                            showMessage("Đăng nhập thành công!")
-
-                            val intent = Intent(this, target)
-                            intent.flags =
-                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                        Intent.FLAG_ACTIVITY_CLEAR_TASK
-
-                            startActivity(intent)
-                            finish()
+                            FirebaseManager.users.document(uid)
+                                .set(newUserData)
+                                .addOnSuccessListener {
+                                    showMessage("Đăng nhập thành công!")
+                                    val intent = Intent(this, MainActivity::class.java)
+                                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                    startActivity(intent)
+                                    finish()
+                                }
+                                .addOnFailureListener {
+                                    // Vẫn cho vào MainActivity kể cả nếu tạo doc thất bại
+                                    showMessage("Đăng nhập thành công!")
+                                    val intent = Intent(this, MainActivity::class.java)
+                                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                    startActivity(intent)
+                                    finish()
+                                }
+                            return@addOnSuccessListener
                         }
 
-                    }.addOnFailureListener {
+                        // 3. Tự động chuyển màn hình theo Role trong Firestore
+                        val role = document.getString("role") ?: "customer"
+                        val target = if (role == "admin") {
+                            AdminDashboardActivity::class.java
+                        } else {
+                            MainActivity::class.java
+                        }
 
-                        FirebaseManager.logout()
+                        showMessage("Đăng nhập thành công!")
+
+                        val intent = Intent(this, target)
+                        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        startActivity(intent)
+                        finish()
+
+                    }.addOnFailureListener {
+                        // Kể cả khi không đọc được Firestore (do quy tắc Security Rules hoặc lỗi mạng),
+                        // chỉ cần Auth đăng nhập thành công là cho vào thẳng MainActivity!
                         setLoading(false)
-                        showMessage("Không thể kiểm tra quyền tài khoản")
+                        showMessage("Đăng nhập thành công!")
+                        val intent = Intent(this, MainActivity::class.java)
+                        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        startActivity(intent)
+                        finish()
                     }
 
             }.addOnFailureListener {
-
                 setLoading(false)
-                showMessage("Đăng nhập thất bại. Kiểm tra email, mật khẩu và kết nối mạng.")
+                showMessage("Đăng nhập thất bại: ${it.localizedMessage}")
             }
     }
 

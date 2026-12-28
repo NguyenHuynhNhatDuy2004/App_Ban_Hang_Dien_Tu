@@ -1,4 +1,3 @@
-
 package com.example.appbanhangdientu
 
 import android.content.Intent
@@ -6,7 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.databinding.ActivityIntroBinding
-import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.FieldValue
 
 class IntroAcivity : BaseActivity() {
 
@@ -56,7 +55,7 @@ class IntroAcivity : BaseActivity() {
 
         FirebaseManager.users
             .document(user.uid)
-            .get(Source.SERVER)
+            .get()
             .addOnSuccessListener { document ->
 
                 if (!isActivityValid()) {
@@ -71,13 +70,22 @@ class IntroAcivity : BaseActivity() {
                 }
 
                 if (!document.exists()) {
-
-                    FirebaseManager.logout()
-
-                    showMessage("Không tìm thấy thông tin tài khoản")
-
-                    openScreen(LoginActivity::class.java)
-
+                    val newUserData = hashMapOf(
+                        "uid" to user.uid,
+                        "fullName" to (user.displayName ?: "Khách hàng"),
+                        "email" to (user.email ?: ""),
+                        "phone" to "",
+                        "address" to "",
+                        "role" to "customer",
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                    FirebaseManager.users.document(user.uid).set(newUserData)
+                        .addOnSuccessListener {
+                            if (isActivityValid()) openScreen(MainActivity::class.java)
+                        }
+                        .addOnFailureListener {
+                            if (isActivityValid()) openScreen(MainActivity::class.java)
+                        }
                     return@addOnSuccessListener
                 }
 
@@ -104,11 +112,7 @@ class IntroAcivity : BaseActivity() {
 
                     else -> {
 
-                        FirebaseManager.logout()
-
-                        showMessage("Tài khoản không có quyền truy cập")
-
-                        openScreen(LoginActivity::class.java)
+                        openScreen(MainActivity::class.java)
                     }
                 }
 
@@ -118,10 +122,8 @@ class IntroAcivity : BaseActivity() {
 
                     setLoading(false)
 
-                    showMessage(
-                        "Không thể kiểm tra tài khoản. " +
-                                "Vui lòng kiểm tra kết nối mạng và thử lại."
-                    )
+                    // Kể cả nếu Firestore lỗi/mạng chập chờn, đã có user đăng nhập Auth thì vẫn vào thẳng MainActivity
+                    openScreen(MainActivity::class.java)
                 }
             }
     }

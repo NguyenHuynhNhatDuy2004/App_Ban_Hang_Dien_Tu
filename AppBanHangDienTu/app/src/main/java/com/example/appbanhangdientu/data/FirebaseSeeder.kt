@@ -62,6 +62,44 @@ object FirebaseSeeder {
             )
         }
 
+        // Khởi tạo mã giảm giá (Voucher)
+        val sampleVouchers = listOf(
+            mapOf(
+                "code" to "TECH2026",
+                "description" to "Giảm 10% tối đa 500k cho đơn từ 1.000.000đ",
+                "discountAmount" to 0.0,
+                "discountPercent" to 10.0,
+                "maxDiscount" to 500000.0,
+                "minOrderValue" to 1000000.0,
+                "active" to true
+            ),
+            mapOf(
+                "code" to "FREESHIP",
+                "description" to "Giảm 30.000đ phí vận chuyển cho đơn từ 200.000đ",
+                "discountAmount" to 30000.0,
+                "discountPercent" to 0.0,
+                "maxDiscount" to 30000.0,
+                "minOrderValue" to 200000.0,
+                "active" to true
+            ),
+            mapOf(
+                "code" to "GIAM50K",
+                "description" to "Giảm trực tiếp 50.000đ cho đơn từ 500.000đ",
+                "discountAmount" to 50000.0,
+                "discountPercent" to 0.0,
+                "maxDiscount" to 50000.0,
+                "minOrderValue" to 500000.0,
+                "active" to true
+            )
+        )
+
+        sampleVouchers.forEach { voucherData ->
+            val code = voucherData["code"] as String
+            documents.add(
+                db.collection("vouchers").document(code) to voucherData
+            )
+        }
+
         // Chi tao du lieu chua ton tai
         db.runTransaction { transaction ->
 

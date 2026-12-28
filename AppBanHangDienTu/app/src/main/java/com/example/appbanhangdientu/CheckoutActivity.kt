@@ -12,7 +12,9 @@ import com.example.appbanhangdientu.data.ProductRepository
 import com.example.appbanhangdientu.data.FirebaseManager
 import com.example.appbanhangdientu.databinding.ActivityCheckoutBinding
 import com.example.appbanhangdientu.databinding.ItemCheckoutProductBinding
+import com.example.appbanhangdientu.data.VoucherRepository
 import com.example.appbanhangdientu.model.CartItem
+import com.example.appbanhangdientu.model.Voucher
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -21,6 +23,10 @@ class CheckoutActivity : BaseActivity() {
     private lateinit var binding: ActivityCheckoutBinding
 
     private var orderItems: List<CartItem> = emptyList()
+
+    private var appliedVoucher: Voucher? = null
+
+    private var discountAmount: Double = 0.0
 
     private var buyNowProductId = -1
 
@@ -306,6 +312,56 @@ class CheckoutActivity : BaseActivity() {
     }
 
     // ==========================================
+    // MÃ GIẢM GIÁ / VOUCHER
+    // ==========================================
+
+    private fun applyVoucher() {
+        val code = binding.voucherEdt.text.toString().trim()
+        if (code.isEmpty()) {
+            showMessage("Vui lòng nhập mã giảm giá")
+            return
+        }
+
+        val subtotal = orderItems.sumOf { it.product.price * it.quantity }
+        if (subtotal <= 0) {
+            showMessage("Chưa có sản phẩm để áp dụng mã giảm giá")
+            return
+        }
+
+        binding.applyVoucherBtn.isEnabled = false
+
+        VoucherRepository.getVoucherByCode(
+            code = code,
+            onSuccess = { voucher ->
+                binding.applyVoucherBtn.isEnabled = true
+                if (voucher == null) {
+                    showMessage("Mã giảm giá '$code' không tồn tại")
+                    return@getVoucherByCode
+                }
+
+                val errorMsg = VoucherRepository.validateVoucher(voucher, subtotal)
+                if (errorMsg != null) {
+                    showMessage(errorMsg)
+                    return@getVoucherByCode
+                }
+
+                appliedVoucher = voucher
+                discountAmount = VoucherRepository.calculateDiscount(voucher, subtotal)
+
+                binding.voucherDescTxt.visibility = View.VISIBLE
+                binding.voucherDescTxt.text = "✓ ${voucher.description} (-${formatter.format(discountAmount)})"
+
+                calculateTotal()
+                showMessage("Đã áp dụng mã giảm giá thành công!")
+            },
+            onError = { error ->
+                binding.applyVoucherBtn.isEnabled = true
+                showMessage("Lỗi kiểm tra mã giảm giá: ${error.message}")
+            }
+        )
+    }
+
+    // ==========================================
     // TÍNH TỔNG TIỀN
     // ==========================================
 
@@ -323,13 +379,33 @@ class CheckoutActivity : BaseActivity() {
                 OrderRepository.SHIPPING_FEE
             }
 
-        val total = subtotal + shipping
+        if (appliedVoucher != null) {
+            val errorMsg = VoucherRepository.validateVoucher(appliedVoucher!!, subtotal)
+            if (errorMsg != null) {
+                appliedVoucher = null
+                discountAmount = 0.0
+                binding.voucherDescTxt.visibility = View.GONE
+            } else {
+                discountAmount = VoucherRepository.calculateDiscount(appliedVoucher!!, subtotal)
+            }
+        } else {
+            discountAmount = 0.0
+        }
+
+        val total = (subtotal + shipping - discountAmount).coerceAtLeast(0.0)
 
         binding.subtotalTxt.text =
             formatter.format(subtotal)
 
         binding.shippingTxt.text =
             formatter.format(shipping)
+
+        if (discountAmount > 0) {
+            binding.discountRow.visibility = View.VISIBLE
+            binding.discountTxt.text = "-${formatter.format(discountAmount)}"
+        } else {
+            binding.discountRow.visibility = View.GONE
+        }
 
         binding.totalTxt.text =
             formatter.format(total)
@@ -490,6 +566,10 @@ class CheckoutActivity : BaseActivity() {
 
             cartItems = orderItems,
 
+            voucherCode = appliedVoucher?.code,
+
+            discountAmount = discountAmount,
+
             fromCart = !isBuyNow,
 
             onSuccess = { orderId ->
@@ -647,6 +727,11 @@ class CheckoutActivity : BaseActivity() {
         binding.backBtn.setOnClickListener {
 
             handleBack()
+        }
+
+        binding.applyVoucherBtn.setOnClickListener {
+
+            applyVoucher()
         }
 
         binding.confirmOrderBtn.setOnClickListener {
