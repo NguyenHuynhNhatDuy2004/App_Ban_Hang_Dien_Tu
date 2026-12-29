@@ -45,5 +45,9 @@ data class Order(
 
     val paymentStatus: String = "Chưa thanh toán",
 
-    val items: List<AdminOrderItem> = emptyList()
+    val items: List<AdminOrderItem> = emptyList(),
+
+    val discountAmount: Double = 0.0,
+
+    val voucherCode: String = ""
 )

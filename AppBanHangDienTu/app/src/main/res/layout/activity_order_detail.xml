@@ -236,6 +236,16 @@
                     android:textSize="14sp" />
 
                 <TextView
+                    android:id="@+id/discountTxt"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="#16A34A"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/totalTxt"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

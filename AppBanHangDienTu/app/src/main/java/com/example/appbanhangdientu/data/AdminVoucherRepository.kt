@@ -7,8 +7,69 @@ import com.google.firebase.firestore.ListenerRegistration
 
 object AdminVoucherRepository {
 
-    private val db = FirebaseFirestore.getInstance()
-    private val vouchers = db.collection("vouchers")
+    const val MAX_MONEY_VALUE = 1_000_000_000_000.0
+    private val CODE_REGEX = Regex("^[A-Z0-9_-]{2,30}$")
+
+    private val db: FirebaseFirestore
+        get() = FirebaseFirestore.getInstance()
+
+    private val vouchers
+        get() = db.collection("vouchers")
+
+    fun validateVoucher(voucher: Voucher): String? {
+        val cleanCode = voucher.code.trim().uppercase()
+        if (cleanCode.isBlank()) {
+            return "Mã giảm giá không được để trống"
+        }
+        if (!CODE_REGEX.matches(cleanCode)) {
+            return "Mã giảm giá chỉ gồm chữ, số, '-' hoặc '_' (2-30 ký tự)"
+        }
+
+        val cleanDesc = voucher.description.trim()
+        if (cleanDesc.isBlank()) {
+            return "Mô tả không được để trống"
+        }
+        if (cleanDesc.length > 200) {
+            return "Mô tả tối đa 200 ký tự"
+        }
+
+        if (!voucher.discountPercent.isFinite() ||
+            !voucher.discountAmount.isFinite() ||
+            !voucher.maxDiscount.isFinite() ||
+            !voucher.minOrderValue.isFinite()
+        ) {
+            return "Giá trị số không hợp lệ"
+        }
+
+        if (voucher.discountPercent < 0.0 ||
+            voucher.discountAmount < 0.0 ||
+            voucher.maxDiscount < 0.0 ||
+            voucher.minOrderValue < 0.0
+        ) {
+            return "Các giá trị giảm giá và đơn tối thiểu không được âm"
+        }
+
+        if (voucher.discountPercent > 0.0 && voucher.discountAmount > 0.0) {
+            return "Chỉ nhập % giảm giá hoặc số tiền giảm trực tiếp (không nhập cả hai)"
+        }
+
+        if (voucher.discountPercent <= 0.0 && voucher.discountAmount <= 0.0) {
+            return "Phải nhập % giảm giá hoặc số tiền giảm trực tiếp"
+        }
+
+        if (voucher.discountPercent > 100.0) {
+            return "Phần trăm giảm giá phải từ 1% đến 100%"
+        }
+
+        if (voucher.discountAmount > MAX_MONEY_VALUE ||
+            voucher.maxDiscount > MAX_MONEY_VALUE ||
+            voucher.minOrderValue > MAX_MONEY_VALUE
+        ) {
+            return "Giá trị tiền vượt quá giới hạn cho phép"
+        }
+
+        return null
+    }
 
     fun listenVouchers(
         onSuccess: (List<Voucher>) -> Unit,
@@ -21,17 +82,17 @@ object AdminVoucherRepository {
             }
 
             val items = snapshot?.documents?.mapNotNull { doc ->
-                val code = doc.getString("code") ?: doc.id
+                val code = doc.getStringSafe("code") ?: doc.id
                 if (code.isBlank()) return@mapNotNull null
 
                 Voucher(
                     code = code,
-                    description = doc.getString("description") ?: "",
-                    discountAmount = doc.getDouble("discountAmount") ?: 0.0,
-                    discountPercent = doc.getDouble("discountPercent") ?: 0.0,
-                    maxDiscount = doc.getDouble("maxDiscount") ?: 0.0,
-                    minOrderValue = doc.getDouble("minOrderValue") ?: 0.0,
-                    active = doc.getBoolean("active") != false
+                    description = doc.getStringSafe("description") ?: "",
+                    discountAmount = doc.getDoubleSafe("discountAmount") ?: 0.0,
+                    discountPercent = doc.getDoubleSafe("discountPercent") ?: 0.0,
+                    maxDiscount = doc.getDoubleSafe("maxDiscount") ?: 0.0,
+                    minOrderValue = doc.getDoubleSafe("minOrderValue") ?: 0.0,
+                    active = doc.getBooleanSafe("active") != false
                 )
             }?.sortedBy { it.code } ?: emptyList()
 
@@ -45,21 +106,13 @@ object AdminVoucherRepository {
         onSuccess: () -> Unit,
         onError: (Exception) -> Unit
     ) {
+        val validationError = validateVoucher(voucher)
+        if (validationError != null) {
+            onError(IllegalArgumentException(validationError))
+            return
+        }
+
         val cleanCode = voucher.code.trim().uppercase()
-        if (cleanCode.isBlank()) {
-            onError(IllegalArgumentException("Mã giảm giá không được để trống"))
-            return
-        }
-
-        if (voucher.description.isBlank()) {
-            onError(IllegalArgumentException("Mô tả không được để trống"))
-            return
-        }
-
-        if (voucher.discountPercent <= 0 && voucher.discountAmount <= 0) {
-            onError(IllegalArgumentException("Phải nhập % giảm giá hoặc số tiền giảm giá"))
-            return
-        }
 
         val data = hashMapOf<String, Any>(
             "code" to cleanCode,

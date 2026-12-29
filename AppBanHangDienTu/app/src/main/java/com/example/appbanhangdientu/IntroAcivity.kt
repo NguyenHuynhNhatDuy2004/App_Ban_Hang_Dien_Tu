@@ -4,8 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import com.example.appbanhangdientu.data.FirebaseManager
+import com.example.appbanhangdientu.data.getBooleanSafe
 import com.example.appbanhangdientu.databinding.ActivityIntroBinding
-import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.Source
 
 class IntroAcivity : BaseActivity() {
 
@@ -57,7 +58,7 @@ class IntroAcivity : BaseActivity() {
 
         FirebaseManager.users
             .document(user.uid)
-            .get()
+            .get(Source.SERVER)
             .addOnSuccessListener { document ->
 
                 if (!isActivityValid()) {
@@ -72,26 +73,13 @@ class IntroAcivity : BaseActivity() {
                 }
 
                 if (!document.exists()) {
-                    val newUserData = hashMapOf(
-                        "uid" to user.uid,
-                        "fullName" to (user.displayName ?: "Khách hàng"),
-                        "email" to (user.email ?: ""),
-                        "phone" to "",
-                        "address" to "",
-                        "role" to "customer",
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                    FirebaseManager.users.document(user.uid).set(newUserData)
-                        .addOnSuccessListener {
-                            if (isActivityValid()) openScreen(MainActivity::class.java)
-                        }
-                        .addOnFailureListener {
-                            if (isActivityValid()) openScreen(MainActivity::class.java)
-                        }
+                    FirebaseManager.logout()
+                    showMessage("Không tìm thấy thông tin tài khoản")
+                    openScreen(LoginActivity::class.java)
                     return@addOnSuccessListener
                 }
 
-                if (document.getBoolean("isLocked") == true) {
+                if (document.getBooleanSafe("isLocked") == true) {
 
                     FirebaseManager.logout()
 
@@ -113,8 +101,9 @@ class IntroAcivity : BaseActivity() {
                     }
 
                     else -> {
-
-                        openScreen(MainActivity::class.java)
+                        FirebaseManager.logout()
+                        showMessage("Tài khoản không có quyền truy cập")
+                        openScreen(LoginActivity::class.java)
                     }
                 }
 
@@ -124,8 +113,10 @@ class IntroAcivity : BaseActivity() {
 
                     setLoading(false)
 
-                    // Kể cả nếu Firestore lỗi/mạng chập chờn, đã có user đăng nhập Auth thì vẫn vào thẳng MainActivity
-                    openScreen(MainActivity::class.java)
+                    showMessage(
+                        "Không thể kiểm tra tài khoản. " +
+                                "Vui lòng kiểm tra kết nối mạng và thử lại."
+                    )
                 }
             }
     }

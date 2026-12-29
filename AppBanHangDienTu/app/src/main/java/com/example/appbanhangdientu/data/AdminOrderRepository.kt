@@ -119,13 +119,13 @@ object AdminOrderRepository {
                     ?: "Chưa xác định",
 
             totalPrice =
-                document.getDouble("totalPrice") ?: 0.0,
+                document.getDoubleSafe("totalPrice") ?: 0.0,
 
             subtotal =
-                document.getDouble("subtotal") ?: 0.0,
+                document.getDoubleSafe("subtotal") ?: 0.0,
 
             shippingFee =
-                document.getDouble("shippingFee") ?: 0.0,
+                document.getDoubleSafe("shippingFee") ?: 0.0,
 
             status =
                 document.getString("status")
@@ -140,11 +140,17 @@ object AdminOrderRepository {
                     ?: "Chưa thanh toán",
 
             itemCount =
-                document.getLong("itemCount")
+                document.getLongSafe("itemCount")
                     ?.toInt()
                     ?: items.sumOf { it.quantity },
 
-            items = items
+            items = items,
+
+            discountAmount =
+                document.getDoubleSafe("discountAmount") ?: 0.0,
+
+            voucherCode =
+                document.getStringSafe("voucherCode") ?: ""
         )
     }
 

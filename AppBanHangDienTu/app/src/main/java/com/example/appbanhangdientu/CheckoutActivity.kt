@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import com.example.appbanhangdientu.data.CartRepository
 import com.example.appbanhangdientu.data.OrderRepository
 import com.example.appbanhangdientu.data.ProductRepository
@@ -33,6 +34,8 @@ class CheckoutActivity : BaseActivity() {
     private var isBuyNow = false
 
     private var isLoading = false
+
+    private var isApplyingVoucher = false
 
     private var isSubmitting = false
 
@@ -315,8 +318,34 @@ class CheckoutActivity : BaseActivity() {
     // MÃ GIẢM GIÁ / VOUCHER
     // ==========================================
 
+    private fun clearAppliedVoucher(clearInput: Boolean = false) {
+        appliedVoucher = null
+        discountAmount = 0.0
+        binding.voucherDescTxt.visibility = View.GONE
+        binding.voucherDescTxt.text = ""
+        if (clearInput) {
+            binding.voucherEdt.setText("")
+        }
+        calculateTotal()
+        updateButtons()
+    }
+
     private fun applyVoucher() {
+        if (isLoading || isSubmitting || isConfirming || orderCompleted || isApplyingVoucher) {
+            return
+        }
+
         val code = binding.voucherEdt.text.toString().trim()
+        val currentApplied = appliedVoucher
+
+        if (currentApplied != null &&
+            (code.isEmpty() || code.equals(currentApplied.code, ignoreCase = true))
+        ) {
+            clearAppliedVoucher(clearInput = true)
+            showMessage("Đã gỡ mã giảm giá")
+            return
+        }
+
         if (code.isEmpty()) {
             showMessage("Vui lòng nhập mã giảm giá")
             return
@@ -328,34 +357,41 @@ class CheckoutActivity : BaseActivity() {
             return
         }
 
-        binding.applyVoucherBtn.isEnabled = false
+        isApplyingVoucher = true
+        updateButtons()
 
         VoucherRepository.getVoucherByCode(
             code = code,
             onSuccess = { voucher ->
-                binding.applyVoucherBtn.isEnabled = true
+                if (!isActivityValid()) return@getVoucherByCode
+                isApplyingVoucher = false
+
                 if (voucher == null) {
+                    updateButtons()
                     showMessage("Mã giảm giá '$code' không tồn tại")
                     return@getVoucherByCode
                 }
 
                 val errorMsg = VoucherRepository.validateVoucher(voucher, subtotal)
                 if (errorMsg != null) {
+                    updateButtons()
                     showMessage(errorMsg)
                     return@getVoucherByCode
                 }
 
                 appliedVoucher = voucher
                 discountAmount = VoucherRepository.calculateDiscount(voucher, subtotal)
-
-                binding.voucherDescTxt.visibility = View.VISIBLE
-                binding.voucherDescTxt.text = "✓ ${voucher.description} (-${formatter.format(discountAmount)})"
+                binding.voucherEdt.setText(voucher.code)
+                binding.voucherEdt.setSelection(voucher.code.length)
 
                 calculateTotal()
+                updateButtons()
                 showMessage("Đã áp dụng mã giảm giá thành công!")
             },
             onError = { error ->
-                binding.applyVoucherBtn.isEnabled = true
+                if (!isActivityValid()) return@getVoucherByCode
+                isApplyingVoucher = false
+                updateButtons()
                 showMessage("Lỗi kiểm tra mã giảm giá: ${error.message}")
             }
         )
@@ -379,17 +415,22 @@ class CheckoutActivity : BaseActivity() {
                 OrderRepository.SHIPPING_FEE
             }
 
-        if (appliedVoucher != null) {
-            val errorMsg = VoucherRepository.validateVoucher(appliedVoucher!!, subtotal)
+        val activeVoucher = appliedVoucher
+        if (activeVoucher != null) {
+            val errorMsg = VoucherRepository.validateVoucher(activeVoucher, subtotal)
             if (errorMsg != null) {
                 appliedVoucher = null
                 discountAmount = 0.0
                 binding.voucherDescTxt.visibility = View.GONE
             } else {
-                discountAmount = VoucherRepository.calculateDiscount(appliedVoucher!!, subtotal)
+                discountAmount = VoucherRepository.calculateDiscount(activeVoucher, subtotal)
+                binding.voucherDescTxt.visibility = View.VISIBLE
+                binding.voucherDescTxt.text =
+                    "✓ ${activeVoucher.description} (-${formatter.format(discountAmount)}) • Chạm để gỡ"
             }
         } else {
             discountAmount = 0.0
+            binding.voucherDescTxt.visibility = View.GONE
         }
 
         val total = (subtotal + shipping - discountAmount).coerceAtLeast(0.0)
@@ -488,6 +529,12 @@ class CheckoutActivity : BaseActivity() {
         val totalQuantity =
             orderItems.sumOf { it.quantity }
 
+        val voucherLine = if (discountAmount > 0 && appliedVoucher != null) {
+            "Mã giảm giá: ${appliedVoucher!!.code} (-${formatter.format(discountAmount)})\n\n"
+        } else {
+            ""
+        }
+
         val dialog = AlertDialog.Builder(this)
 
             .setTitle("Xác nhận đặt hàng")
@@ -503,6 +550,8 @@ class CheckoutActivity : BaseActivity() {
                         "Số lượng: $totalQuantity sản phẩm\n\n" +
 
                         "Thanh toán: COD\n\n" +
+
+                        voucherLine +
 
                         "Tổng tiền: ${binding.totalTxt.text}"
             )
@@ -678,6 +727,7 @@ class CheckoutActivity : BaseActivity() {
 
         val enabled =
             !isLoading &&
+                    !isApplyingVoucher &&
                     !isSubmitting &&
                     !isConfirming &&
                     !orderCompleted &&
@@ -716,6 +766,18 @@ class CheckoutActivity : BaseActivity() {
 
         binding.addressEdt.isEnabled = canEdit
 
+        val canEditVoucher = canEdit && !isLoading && !isApplyingVoucher && orderItems.isNotEmpty()
+        binding.voucherEdt.isEnabled = canEditVoucher
+        binding.applyVoucherBtn.isEnabled = canEditVoucher
+        val currentCode = binding.voucherEdt.text?.toString()?.trim().orEmpty()
+        val isShowingRemove = appliedVoucher != null &&
+                (currentCode.isEmpty() || currentCode.equals(appliedVoucher!!.code, ignoreCase = true))
+        binding.applyVoucherBtn.text = when {
+            isApplyingVoucher -> "..."
+            isShowingRemove -> "Gỡ mã"
+            else -> "Áp dụng"
+        }
+
         binding.retryBtn.isEnabled =
             !isLoading && !isSubmitting
     }    // ==========================================
@@ -732,6 +794,19 @@ class CheckoutActivity : BaseActivity() {
         binding.applyVoucherBtn.setOnClickListener {
 
             applyVoucher()
+        }
+
+        binding.voucherDescTxt.setOnClickListener {
+            if (!isLoading && !isSubmitting && !isConfirming && !orderCompleted && appliedVoucher != null) {
+                clearAppliedVoucher(clearInput = true)
+                showMessage("Đã gỡ mã giảm giá")
+            }
+        }
+
+        binding.voucherEdt.doAfterTextChanged {
+            if (!isApplyingVoucher) {
+                updateButtons()
+            }
         }
 
         binding.confirmOrderBtn.setOnClickListener {

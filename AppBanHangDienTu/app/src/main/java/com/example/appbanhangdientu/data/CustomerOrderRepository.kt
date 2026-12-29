@@ -68,16 +68,16 @@ object CustomerOrderRepository {
                 document.getString("address") ?: "",
 
             subtotal =
-                document.getDouble("subtotal") ?: 0.0,
+                document.getDoubleSafe("subtotal") ?: 0.0,
 
             shippingFee =
-                document.getDouble("shippingFee") ?: 0.0,
+                document.getDoubleSafe("shippingFee") ?: 0.0,
 
             totalPrice =
-                document.getDouble("totalPrice") ?: 0.0,
+                document.getDoubleSafe("totalPrice") ?: 0.0,
 
             itemCount =
-                document.getLong("itemCount")?.toInt()
+                document.getLongSafe("itemCount")?.toInt()
                     ?: items.sumOf { it.quantity },
 
             status =
@@ -100,7 +100,13 @@ object CustomerOrderRepository {
             createdAtMillis =
                 createdAt?.time ?: 0L,
 
-            items = items
+            items = items,
+
+            discountAmount =
+                document.getDoubleSafe("discountAmount") ?: 0.0,
+
+            voucherCode =
+                document.getStringSafe("voucherCode") ?: ""
         )
     }
 

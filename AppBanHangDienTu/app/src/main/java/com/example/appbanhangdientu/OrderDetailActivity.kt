@@ -232,6 +232,16 @@ class OrderDetailActivity : BaseActivity() {
         binding.shippingTxt.text =
             "Phí vận chuyển: ${formatter.format(order.shippingFee)}"
 
+        if (order.discountAmount > 0) {
+            val codeSuffix =
+                if (order.voucherCode.isNotBlank()) " (${order.voucherCode})" else ""
+            binding.discountTxt.text =
+                "Giảm giá$codeSuffix: -${formatter.format(order.discountAmount)}"
+            binding.discountTxt.visibility = View.VISIBLE
+        } else {
+            binding.discountTxt.visibility = View.GONE
+        }
+
         binding.totalTxt.text =
             "Tổng tiền: ${formatter.format(order.totalPrice)}"
 

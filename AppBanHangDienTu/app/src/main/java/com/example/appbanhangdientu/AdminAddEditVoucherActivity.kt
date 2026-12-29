@@ -1,8 +1,12 @@
 package com.example.appbanhangdientu
 
 import android.os.Bundle
+import android.widget.EditText
 import android.widget.Toast
 import com.example.appbanhangdientu.data.AdminVoucherRepository
+import com.example.appbanhangdientu.data.getBooleanSafe
+import com.example.appbanhangdientu.data.getDoubleSafe
+import com.example.appbanhangdientu.data.getStringSafe
 import com.example.appbanhangdientu.databinding.ActivityAdminAddEditVoucherBinding
 import com.example.appbanhangdientu.model.Voucher
 import com.google.firebase.firestore.FirebaseFirestore
@@ -34,30 +38,34 @@ class AdminAddEditVoucherActivity : AdminBaseActivity() {
         setupListeners()
     }
 
+    private fun formatNumberInput(value: Double): String {
+        return value.toBigDecimal().stripTrailingZeros().toPlainString()
+    }
+
     private fun loadVoucherDetails(code: String) {
         FirebaseFirestore.getInstance().collection("vouchers")
             .document(code)
             .get()
             .addOnSuccessListener { doc ->
                 if (!isFinishing && !isDestroyed && doc.exists()) {
-                    binding.descEdt.setText(doc.getString("description") ?: "")
-                    val percent = doc.getDouble("discountPercent") ?: 0.0
+                    binding.descEdt.setText(doc.getStringSafe("description") ?: "")
+                    val percent = doc.getDoubleSafe("discountPercent") ?: 0.0
                     if (percent > 0) {
-                        binding.discountPercentEdt.setText(percent.toString())
+                        binding.discountPercentEdt.setText(formatNumberInput(percent))
                     }
-                    val amount = doc.getDouble("discountAmount") ?: 0.0
+                    val amount = doc.getDoubleSafe("discountAmount") ?: 0.0
                     if (amount > 0) {
-                        binding.discountAmountEdt.setText(amount.toString())
+                        binding.discountAmountEdt.setText(formatNumberInput(amount))
                     }
-                    val maxD = doc.getDouble("maxDiscount") ?: 0.0
+                    val maxD = doc.getDoubleSafe("maxDiscount") ?: 0.0
                     if (maxD > 0) {
-                        binding.maxDiscountEdt.setText(maxD.toString())
+                        binding.maxDiscountEdt.setText(formatNumberInput(maxD))
                     }
-                    val minV = doc.getDouble("minOrderValue") ?: 0.0
+                    val minV = doc.getDoubleSafe("minOrderValue") ?: 0.0
                     if (minV > 0) {
-                        binding.minOrderValueEdt.setText(minV.toString())
+                        binding.minOrderValueEdt.setText(formatNumberInput(minV))
                     }
-                    binding.activeSwitch.isChecked = doc.getBoolean("active") != false
+                    binding.activeSwitch.isChecked = doc.getBooleanSafe("active") != false
                 }
             }
             .addOnFailureListener {
@@ -77,19 +85,45 @@ class AdminAddEditVoucherActivity : AdminBaseActivity() {
         }
     }
 
+    private fun parseOptionalNonNegative(editText: EditText): Double? {
+        val raw = editText.text.toString().trim()
+        if (raw.isEmpty()) return 0.0
+        val value = raw.toDoubleOrNull()
+        if (value == null || !value.isFinite()) {
+            editText.error = "Giá trị số không hợp lệ"
+            editText.requestFocus()
+            return null
+        }
+        if (value < 0.0) {
+            editText.error = "Không được nhập số âm"
+            editText.requestFocus()
+            return null
+        }
+        return value
+    }
+
     private fun saveVoucher() {
         if (isSaving) return
 
-        val code = binding.codeEdt.text.toString().trim()
+        binding.codeEdt.error = null
+        binding.descEdt.error = null
+        binding.discountPercentEdt.error = null
+        binding.discountAmountEdt.error = null
+        binding.maxDiscountEdt.error = null
+        binding.minOrderValueEdt.error = null
+
+        val code = binding.codeEdt.text.toString().trim().uppercase()
         val desc = binding.descEdt.text.toString().trim()
-        val percentStr = binding.discountPercentEdt.text.toString().trim()
-        val amountStr = binding.discountAmountEdt.text.toString().trim()
-        val maxStr = binding.maxDiscountEdt.text.toString().trim()
-        val minStr = binding.minOrderValueEdt.text.toString().trim()
         val active = binding.activeSwitch.isChecked
 
         if (code.isBlank()) {
             binding.codeEdt.error = "Vui lòng nhập mã giảm giá"
+            binding.codeEdt.requestFocus()
+            return
+        }
+
+        if (!Regex("^[A-Z0-9_-]{2,30}$").matches(code)) {
+            binding.codeEdt.error = "Mã chỉ gồm chữ, số, '-' hoặc '_' (2-30 ký tự)"
             binding.codeEdt.requestFocus()
             return
         }
@@ -100,12 +134,25 @@ class AdminAddEditVoucherActivity : AdminBaseActivity() {
             return
         }
 
-        val percent = percentStr.toDoubleOrNull() ?: 0.0
-        val amount = amountStr.toDoubleOrNull() ?: 0.0
-        val maxDiscount = maxStr.toDoubleOrNull() ?: 0.0
-        val minOrderValue = minStr.toDoubleOrNull() ?: 0.0
+        val percent = parseOptionalNonNegative(binding.discountPercentEdt) ?: return
+        val amount = parseOptionalNonNegative(binding.discountAmountEdt) ?: return
+        val maxDiscount = parseOptionalNonNegative(binding.maxDiscountEdt) ?: return
+        val minOrderValue = parseOptionalNonNegative(binding.minOrderValueEdt) ?: return
 
-        if (percent <= 0 && amount <= 0) {
+        if (percent > 100.0) {
+            binding.discountPercentEdt.error = "Phần trăm giảm giá phải từ 1% đến 100%"
+            binding.discountPercentEdt.requestFocus()
+            return
+        }
+
+        if (percent > 0.0 && amount > 0.0) {
+            binding.discountAmountEdt.error = "Chỉ nhập % giảm hoặc số tiền giảm (không nhập cả hai)"
+            binding.discountAmountEdt.requestFocus()
+            return
+        }
+
+        if (percent <= 0.0 && amount <= 0.0) {
+            binding.discountPercentEdt.error = "Nhập % giảm hoặc số tiền giảm"
             Toast.makeText(this, "Vui lòng nhập % giảm hoặc số tiền giảm", Toast.LENGTH_SHORT).show()
             return
         }
@@ -119,6 +166,12 @@ class AdminAddEditVoucherActivity : AdminBaseActivity() {
             minOrderValue = minOrderValue,
             active = active
         )
+
+        val validationError = AdminVoucherRepository.validateVoucher(voucher)
+        if (validationError != null) {
+            Toast.makeText(this, validationError, Toast.LENGTH_SHORT).show()
+            return
+        }
 
         isSaving = true
         binding.saveVoucherBtn.isEnabled = false

@@ -25,14 +25,14 @@ object VoucherRepository {
                 }
 
                 if (doc != null && doc.exists()) {
-                    val active = doc.getBoolean("active") ?: true
+                    val active = doc.getBooleanSafe("active") ?: true
                     val voucher = Voucher(
-                        code = doc.getString("code") ?: cleanCode,
-                        description = doc.getString("description") ?: "",
-                        discountAmount = doc.getDouble("discountAmount") ?: 0.0,
-                        discountPercent = doc.getDouble("discountPercent") ?: 0.0,
-                        maxDiscount = doc.getDouble("maxDiscount") ?: 0.0,
-                        minOrderValue = doc.getDouble("minOrderValue") ?: 0.0,
+                        code = doc.getStringSafe("code") ?: cleanCode,
+                        description = doc.getStringSafe("description") ?: "",
+                        discountAmount = doc.getDoubleSafe("discountAmount") ?: 0.0,
+                        discountPercent = doc.getDoubleSafe("discountPercent") ?: 0.0,
+                        maxDiscount = doc.getDoubleSafe("maxDiscount") ?: 0.0,
+                        minOrderValue = doc.getDoubleSafe("minOrderValue") ?: 0.0,
                         active = active
                     )
                     onSuccess(voucher)
@@ -46,10 +46,12 @@ object VoucherRepository {
     }
 
     fun calculateDiscount(voucher: Voucher, subtotal: Double): Double {
-        if (!voucher.active || subtotal < voucher.minOrderValue) return 0.0
+        if (!voucher.active || !subtotal.isFinite() || subtotal <= 0.0 || subtotal < voucher.minOrderValue) {
+            return 0.0
+        }
 
         var discount = 0.0
-        if (voucher.discountPercent > 0) {
+        if (voucher.discountPercent > 0 && voucher.discountPercent <= 100.0) {
             discount = subtotal * (voucher.discountPercent / 100.0)
             if (voucher.maxDiscount > 0 && discount > voucher.maxDiscount) {
                 discount = voucher.maxDiscount
@@ -58,7 +60,7 @@ object VoucherRepository {
             discount = voucher.discountAmount
         }
 
-        return discount.coerceAtMost(subtotal)
+        return discount.coerceIn(0.0, subtotal)
     }
 
     fun validateVoucher(voucher: Voucher, subtotal: Double): String? {

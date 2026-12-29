@@ -243,16 +243,21 @@ object TechStoreBotEngine {
 
         val latest = orders.maxByOrNull { it.createdAtMillis } ?: orders.first()
         val pendingCount = orders.count { it.status.equals("Chờ xử lý", ignoreCase = true) }
-        val shippingCount = orders.count { it.status.equals("Đang giao", ignoreCase = true) }
+        val confirmedCount = orders.count { it.status.equals("Đã xác nhận", ignoreCase = true) }
+        val shippingCount = orders.count {
+            it.status.equals("Đang giao hàng", ignoreCase = true) ||
+                it.status.equals("Đang giao", ignoreCase = true)
+        }
         val completedCount = orders.count { it.status.equals("Hoàn thành", ignoreCase = true) }
 
         val firstItems = latest.items.take(2).joinToString(", ") { "${it.title} (x${it.quantity})" }
         val moreSuffix = if (latest.items.size > 2) " và ${latest.items.size - 2} sản phẩm khác" else ""
+        val shortOrderId = latest.id.takeLast(8).uppercase(Locale.ROOT)
 
         val text = buildString {
             append("Bạn hiện có ${orders.size} đơn hàng ")
-            append("(Chờ xử lý: $pendingCount, Đang giao: $shippingCount, Hoàn thành: $completedCount).\n")
-            append("• Đơn gần nhất: #${latest.id.take(8)} — Trạng thái: ${latest.status}\n")
+            append("(Chờ xử lý: $pendingCount, Đã xác nhận: $confirmedCount, Đang giao hàng: $shippingCount, Hoàn thành: $completedCount).\n")
+            append("• Đơn gần nhất: #$shortOrderId — Trạng thái: ${latest.status}\n")
             append("• Tổng tiền: ${formatVnd(latest.totalPrice)}")
             if (latest.orderDate.isNotBlank()) append(" (${latest.orderDate})")
             if (firstItems.isNotBlank()) append("\n• Sản phẩm: $firstItems$moreSuffix")
@@ -464,7 +469,7 @@ object TechStoreBotEngine {
                 nextState = state
             )
             else -> BotReply(
-                text = "TechStore hỗ trợ thanh toán khi nhận hàng (COD), theo dõi trạng thái đơn hàng theo thời gian thực (Chờ xử lý → Đang giao → Hoàn thành) và tự động gửi thông báo khi đơn cập nhật.",
+                text = "TechStore hỗ trợ thanh toán khi nhận hàng (COD), theo dõi trạng thái đơn hàng theo thời gian thực (Chờ xử lý → Đã xác nhận → Đang giao hàng → Hoàn thành) và tự động gửi thông báo khi đơn cập nhật.",
                 actions = listOf(ChatAction("Xem Đơn hàng của tôi", ChatActionType.OPEN_ORDERS)),
                 nextState = state
             )

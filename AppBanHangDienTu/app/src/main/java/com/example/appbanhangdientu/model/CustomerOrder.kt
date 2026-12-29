@@ -25,5 +25,7 @@ data class CustomerOrder(
     val paymentStatus: String = "",
     val orderDate: String = "",
     val createdAtMillis: Long = 0L,
-    val items: List<CustomerOrderItem> = emptyList()
+    val items: List<CustomerOrderItem> = emptyList(),
+    val discountAmount: Double = 0.0,
+    val voucherCode: String = ""
 )

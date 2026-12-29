@@ -111,19 +111,31 @@ class TechStoreBotEngineTest {
 
     @Test
     fun reply_answersOrdersAndProvidesOpenOrdersAction() {
-        val order = CustomerOrder(
-            id = "ORDER123456",
+        val completedOrder = CustomerOrder(
+            id = "abc12345xyz9",
             status = "Hoàn thành",
             totalPrice = 49_990_000.0,
             orderDate = "15/12/2026",
             createdAtMillis = 1000L,
             items = listOf(CustomerOrderItem(productId = 2, title = "MacBook Pro 14 M3 Pro", price = 49_990_000.0, quantity = 1))
         )
-        val snapshot = BotStoreSnapshot(products = sampleProducts, orders = listOf(order))
+        val shippingOrder = CustomerOrder(
+            id = "order_2026_ab12cd34",
+            status = "Đang giao hàng",
+            totalPrice = 7_990_000.0,
+            orderDate = "29/12/2026",
+            createdAtMillis = 2000L,
+            items = listOf(CustomerOrderItem(productId = 5, title = "Tai nghe Sony WH-1000XM5", price = 7_990_000.0, quantity = 1))
+        )
+        val snapshot = BotStoreSnapshot(
+            products = sampleProducts,
+            orders = listOf(completedOrder, shippingOrder)
+        )
         val reply = TechStoreBotEngine.reply("Kiểm tra đơn hàng của tôi", snapshot, BotConversationState())
 
-        assertTrue(reply.text.contains("Hoàn thành"))
-        assertTrue(reply.text.contains("ORDER123"))
+        assertTrue(reply.text.contains("Đang giao hàng: 1"))
+        assertTrue(reply.text.contains("Hoàn thành: 1"))
+        assertTrue(reply.text.contains("#AB12CD34"))
         assertEquals(listOf(ChatActionType.OPEN_ORDERS), reply.actions.map { it.type })
     }
 

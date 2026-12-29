@@ -438,6 +438,17 @@ class AdminOrderListActivity : AdminBaseActivity() {
                 formatter.format(currentOrder.shippingFee)
             )
 
+            if (currentOrder.discountAmount > 0) {
+                val codeSuffix =
+                    if (currentOrder.voucherCode.isNotBlank()) {
+                        " (${currentOrder.voucherCode})"
+                    } else {
+                        ""
+                    }
+                append("\nGiảm giá$codeSuffix: -")
+                append(formatter.format(currentOrder.discountAmount))
+            }
+
             append("\nTổng thanh toán: ")
 
             append(
